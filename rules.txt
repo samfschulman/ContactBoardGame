@@ -1,0 +1,23 @@
+-How To Win-
+The moment one player has a piece on each of the three objective squares at once, they win and the game ends. This can happen suddenly and the other player doesn't get a chance to respond and knock them off the objectives, so look out!
+
+-The Pieces-
+Each piece has pips and arrows. The pips show the number of spaces the piece can move in a single turn. The arrows show which sides of the piece can attack and defend.
+The pieces are as follows:
+Kicker x4
+Leaper x3
+Lancer x2
+Blocker x2
+Crasher x1
+
+-Setting Up-
+Each player arrays their pieces in the two rows of the board in the following pattern (note the orientation of the Blockers):
+
+Whichever player goes first makes one fewer move than normal on their turn.
+
+-How To Play-
+Players take turns until one of them wins. On each turn, the player can move 2 different pieces (NOT the same piece twice), rotate 1 piece, and make 1 attack, in any order they choose.
+When moving a piece, you can move a number of orthogonal (not diagonal) spaces equal to the number of pips on top of the piece. You can choose to move a piece fewer spaces than its limit, but if you interrupt movement before you have reached the limit in order to rotate or attack, that move is over. For example, I can move my Leaper two spaces, rotate it, and attack with it, but once I've done so, the last space it could move is lost for the turn. Your pieces can also jump over others pieces of yours, so long as they don't end their movement in the same tile, but you can't jump over enemy pieces.
+Rotating pieces is crucial for proper arrow positioning, and can only be done once per turn. It doesn't have to just be 90 degrees, either, you can rotate a piece however far you'd like so long as you don't do it multiple times in a turn.
+Attacking is where arrows come in. Pieces can only attack other pieces when the attacking piece has an arrow facing a side of the defending piece that lacks an arrow.
+When a piece attacks another, the piece being attacked is removed from play and the attacking piece occupies its space on the board. Note that this can in effect give the attacker a "free movement" of one space, because it takes the place of the piece it just knocked out.
