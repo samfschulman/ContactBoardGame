@@ -2,20 +2,20 @@
 <!-- Created with Inkscape (http://www.inkscape.org/) -->
 
 <svg
-   xmlns:dc="http://purl.org/dc/elements/1.1/"
-   xmlns:cc="http://creativecommons.org/ns#"
-   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-   xmlns:svg="http://www.w3.org/2000/svg"
-   xmlns="http://www.w3.org/2000/svg"
-   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
-   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    width="30mm"
    height="30mm"
    viewBox="0 0 30 30"
    version="1.1"
    id="svg939"
-   inkscape:version="0.92.5 (2060ec1f9f, 2020-04-08)"
-   sodipodi:docname="kicker_black.svg">
+   inkscape:version="1.1 (c68e22c387, 2021-05-23)"
+   sodipodi:docname="black_leaper.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
   <defs
      id="defs933" />
   <sodipodi:namedview
@@ -26,15 +26,15 @@
      inkscape:pageopacity="0.0"
      inkscape:pageshadow="2"
      inkscape:zoom="2.8294749"
-     inkscape:cx="48.385003"
-     inkscape:cy="15.914388"
+     inkscape:cx="31.277888"
+     inkscape:cy="-1.7671123"
      inkscape:document-units="mm"
      inkscape:current-layer="layer1"
      showgrid="false"
-     inkscape:window-width="1846"
-     inkscape:window-height="1016"
-     inkscape:window-x="74"
-     inkscape:window-y="27"
+     inkscape:window-width="2496"
+     inkscape:window-height="1554"
+     inkscape:window-x="-12"
+     inkscape:window-y="58"
      inkscape:window-maximized="1"
      inkscape:pagecheckerboard="true"
      fit-margin-top="0"
@@ -49,7 +49,6 @@
         <dc:format>image/svg+xml</dc:format>
         <dc:type
            rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
-        <dc:title></dc:title>
       </cc:Work>
     </rdf:RDF>
   </metadata>
@@ -65,35 +64,33 @@
        height="30"
        x="35.320297"
        y="87.945999" />
-    <path
-       sodipodi:type="star"
-       style="fill:#ffffff;fill-opacity:1;fill-rule:nonzero;stroke:#ffffff;stroke-width:0.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       id="path1775"
-       sodipodi:sides="3"
-       sodipodi:cx="50.320297"
-       sodipodi:cy="93.441284"
-       sodipodi:r1="3.9369538"
-       sodipodi:r2="1.9684771"
-       sodipodi:arg1="0.52359878"
-       sodipodi:arg2="1.5707963"
-       inkscape:flatsided="true"
-       inkscape:rounded="-3.46945e-18"
-       inkscape:randomized="0"
-       d="m 53.729799,95.409761 -6.819004,0 3.409502,-5.905431 z"
-       inkscape:transform-center-y="-0.98423857" />
     <ellipse
        style="fill:#ffffff;fill-opacity:1;fill-rule:nonzero;stroke:#ffffff;stroke-width:0.7522428;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        id="path1794-68-97-7-6-0"
-       cx="47.070297"
-       cy="102.946"
+       cx="53.570297"
+       cy="106.196"
        rx="1.8738786"
        ry="1.8738792" />
     <ellipse
        style="fill:#ffffff;fill-opacity:1;fill-rule:nonzero;stroke:#ffffff;stroke-width:0.7522428;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        id="path1794-68-97-7-6-0-3"
-       cx="53.570297"
-       cy="102.946"
+       cx="47.070297"
+       cy="106.196"
        rx="1.8738786"
        ry="1.8738792" />
+    <ellipse
+       style="fill:#ffffff;fill-opacity:1;fill-rule:nonzero;stroke:#ffffff;stroke-width:0.7522428;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+       id="path1794-68-97-7-6-0-6"
+       cx="50.320297"
+       cy="99.695999"
+       rx="1.8738786"
+       ry="1.8738792" />
+    <rect
+       style="fill:#ffffff;fill-opacity:1;stroke-width:0.765"
+       id="rect929"
+       width="8"
+       height="4"
+       x="46.320297"
+       y="90.062668" />
   </g>
 </svg>
