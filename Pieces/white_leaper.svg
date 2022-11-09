@@ -8,7 +8,7 @@
    version="1.1"
    id="svg939"
    inkscape:version="1.1 (c68e22c387, 2021-05-23)"
-   sodipodi:docname="white_leaper.svg"
+   sodipodi:docname="white_leaper - Copy.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
@@ -25,9 +25,9 @@
      borderopacity="1.0"
      inkscape:pageopacity="0.0"
      inkscape:pageshadow="2"
-     inkscape:zoom="2.8294749"
-     inkscape:cx="31.277888"
-     inkscape:cy="-1.7671123"
+     inkscape:zoom="2.0007409"
+     inkscape:cx="27.739724"
+     inkscape:cy="122.45464"
      inkscape:document-units="mm"
      inkscape:current-layer="layer1"
      showgrid="false"
@@ -85,12 +85,10 @@
        cy="99.695999"
        rx="1.8738786"
        ry="1.8738792" />
-    <rect
-       style="fill:#000000;fill-opacity:1;stroke-width:0.765"
+    <path
        id="rect929"
-       width="8"
-       height="4"
-       x="46.320297"
-       y="90.062668" />
+       style="stroke-width:0.765"
+       d="m 44.320297,94.062668 h 12 l -2,-4 h -8 z"
+       sodipodi:nodetypes="ccccc" />
   </g>
 </svg>

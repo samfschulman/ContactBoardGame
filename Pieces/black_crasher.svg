@@ -25,9 +25,9 @@
      borderopacity="1.0"
      inkscape:pageopacity="0.0"
      inkscape:pageshadow="2"
-     inkscape:zoom="5.1281125"
-     inkscape:cx="65.813689"
-     inkscape:cy="35.490641"
+     inkscape:zoom="5.1281124"
+     inkscape:cx="30.323048"
+     inkscape:cy="64.546167"
      inkscape:document-units="mm"
      inkscape:current-layer="layer1"
      showgrid="false"
@@ -71,28 +71,20 @@
        cy="102.946"
        rx="1.8738786"
        ry="1.8738792" />
-    <rect
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.681887"
+    <path
        id="rect848"
-       width="8"
-       height="4"
-       x="46.320297"
-       y="90.062668" />
-    <rect
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.681887"
+       style="stroke-width:0.681887;fill:#ffffff"
+       d="m 44.320297,94.062668 h 12 l -2,-4 h -8 z"
+       sodipodi:nodetypes="ccccc" />
+    <path
        id="rect848-8"
-       width="8"
-       height="4"
-       x="-106.946"
-       y="59.203629"
-       transform="rotate(-90)" />
-    <rect
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.681887"
+       style="stroke-width:0.681887;fill:#ffffff"
+       d="m 63.203629,106.946 v -8.000001 l -4,-2 V 108.946 Z"
+       sodipodi:nodetypes="ccccc" />
+    <path
        id="rect848-8-5"
-       width="8"
-       height="4"
-       x="-106.946"
-       y="37.436966"
-       transform="rotate(-90)" />
+       style="stroke-width:0.681887;fill:#ffffff"
+       d="M 41.436966,108.946 V 96.945999 l -4,2 V 106.946 Z"
+       sodipodi:nodetypes="ccccc" />
   </g>
 </svg>

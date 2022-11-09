@@ -71,20 +71,16 @@
        cy="102.946"
        rx="1.8738786"
        ry="1.8738792" />
-    <rect
-       style="fill:#000000;fill-opacity:1;stroke-width:0.681887"
+    <path
        id="rect848"
-       width="8"
-       height="4"
-       x="46.320297"
-       y="90.062668" />
-    <rect
-       style="fill:#000000;fill-opacity:1;stroke-width:0.681887"
+       style="stroke-width:0.681887"
+       d="m 46.320297,90.062668 h 8 l 2,4 h -12 z"
+       sodipodi:nodetypes="ccccc" />
+    <path
        id="rect848-1"
-       width="8"
-       height="4"
-       x="-106.946"
-       y="59.203629"
-       transform="rotate(-90)" />
+       style="stroke-width:0.681887"
+       transform="rotate(-90)"
+       d="m -108.946,59.203629 h 12.000001 l -2,4 H -106.946 Z"
+       sodipodi:nodetypes="ccccc" />
   </g>
 </svg>

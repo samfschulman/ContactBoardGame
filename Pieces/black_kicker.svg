@@ -78,12 +78,10 @@
        cy="102.946"
        rx="1.8738786"
        ry="1.8738792" />
-    <rect
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.681887"
+    <path
        id="rect848"
-       width="8"
-       height="4"
-       x="46.320297"
-       y="90.062668" />
+       style="stroke-width:0.681887;fill:#ffffff"
+       d="m 46.320297,90.062668 h 8 l 2,4 h -12 z"
+       sodipodi:nodetypes="ccccc" />
   </g>
 </svg>

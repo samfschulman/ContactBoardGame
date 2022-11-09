@@ -8,7 +8,7 @@
    version="1.1"
    id="svg939"
    inkscape:version="1.1 (c68e22c387, 2021-05-23)"
-   sodipodi:docname="white_crasher.svg"
+   sodipodi:docname="white_crasher - Copy.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
@@ -25,17 +25,17 @@
      borderopacity="1.0"
      inkscape:pageopacity="0.0"
      inkscape:pageshadow="2"
-     inkscape:zoom="5.1281125"
-     inkscape:cx="65.813689"
-     inkscape:cy="35.490641"
+     inkscape:zoom="1.2820281"
+     inkscape:cx="18.330331"
+     inkscape:cy="6.6301197"
      inkscape:document-units="mm"
      inkscape:current-layer="layer1"
      showgrid="false"
-     inkscape:window-width="2496"
-     inkscape:window-height="1554"
-     inkscape:window-x="-12"
-     inkscape:window-y="58"
-     inkscape:window-maximized="1"
+     inkscape:window-width="1246"
+     inkscape:window-height="1541"
+     inkscape:window-x="1237"
+     inkscape:window-y="70"
+     inkscape:window-maximized="0"
      inkscape:pagecheckerboard="true"
      fit-margin-top="0"
      fit-margin-left="0"
@@ -71,28 +71,20 @@
        cy="102.946"
        rx="1.8738786"
        ry="1.8738792" />
-    <rect
-       style="fill:#000000;fill-opacity:1;stroke-width:0.681887"
+    <path
        id="rect848"
-       width="8"
-       height="4"
-       x="46.320297"
-       y="90.062668" />
-    <rect
-       style="fill:#000000;fill-opacity:1;stroke-width:0.681887"
+       style="stroke-width:0.681887"
+       d="m 44.320297,94.062668 h 12 l -2,-4 h -8 z"
+       sodipodi:nodetypes="ccccc" />
+    <path
        id="rect848-8"
-       width="8"
-       height="4"
-       x="-106.946"
-       y="59.203629"
-       transform="rotate(-90)" />
-    <rect
-       style="fill:#000000;fill-opacity:1;stroke-width:0.681887"
+       style="stroke-width:0.681887"
+       d="m 63.203629,106.946 v -8.000001 l -4,-2 V 108.946 Z"
+       sodipodi:nodetypes="ccccc" />
+    <path
        id="rect848-8-5"
-       width="8"
-       height="4"
-       x="-106.946"
-       y="37.436966"
-       transform="rotate(-90)" />
+       style="stroke-width:0.681887"
+       d="M 41.436966,108.946 V 96.945999 l -4,2 V 106.946 Z"
+       sodipodi:nodetypes="ccccc" />
   </g>
 </svg>

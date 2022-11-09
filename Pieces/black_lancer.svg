@@ -78,19 +78,15 @@
        cy="102.946"
        rx="1.8738786"
        ry="1.8738792" />
-    <rect
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.765"
+    <path
        id="rect1009"
-       width="8"
-       height="4"
-       x="46.320297"
-       y="90.062668" />
-    <rect
-       style="fill:#ffffff;fill-opacity:1;stroke-width:0.765"
+       style="stroke-width:0.765;fill:#ffffff;fill-opacity:1"
+       d="m 46.320297,90.062668 h 8 l 2,4 h -12 z"
+       sodipodi:nodetypes="ccccc" />
+    <path
        id="rect1009-0"
-       width="8"
-       height="4"
-       x="46.320297"
-       y="111.82932" />
+       style="stroke-width:0.765;fill:#ffffff;fill-opacity:1"
+       d="m 44.320297,111.82932 h 12 l -2,4 h -8 z"
+       sodipodi:nodetypes="ccccc" />
   </g>
 </svg>
