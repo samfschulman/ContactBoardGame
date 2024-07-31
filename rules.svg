@@ -8,8 +8,8 @@
    version="1.1"
    id="svg8"
    sodipodi:docname="rules.svg"
-   inkscape:version="1.1 (c68e22c387, 2021-05-23)"
-   inkscape:export-filename="C:\Users\samfs\Documents\Contact\rules.png"
+   inkscape:version="1.3.2 (091e20e, 2023-11-25, custom)"
+   inkscape:export-filename="rules.png"
    inkscape:export-xdpi="69.272728"
    inkscape:export-ydpi="69.272728"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
@@ -123,17 +123,6 @@
     </mask>
     <mask
        maskUnits="userSpaceOnUse"
-       id="mask10716">
-      <rect
-         style="fill:#ffffff;stroke:#ffffff;stroke-width:0.271179"
-         id="rect10718"
-         width="261.72882"
-         height="59.728821"
-         x="131.73286"
-         y="-261.42642" />
-    </mask>
-    <mask
-       maskUnits="userSpaceOnUse"
        id="mask62795">
       <rect
          style="fill:#ffffff;stroke:#ffffff;stroke-width:0.271375"
@@ -187,6 +176,17 @@
          x="1102.674"
          y="-34.064426" />
     </mask>
+    <mask
+       maskUnits="userSpaceOnUse"
+       id="mask21">
+      <rect
+         style="fill:#ffffff;stroke:#ffffff;stroke-width:0.28861"
+         id="rect21"
+         width="261.7114"
+         height="67.658669"
+         x="131.74158"
+         y="-269.36499" />
+    </mask>
   </defs>
   <sodipodi:namedview
      id="base"
@@ -195,19 +195,22 @@
      borderopacity="1.0"
      inkscape:pageopacity="1"
      inkscape:pageshadow="2"
-     inkscape:zoom="0.25671949"
-     inkscape:cx="1902.8551"
-     inkscape:cy="1865.8498"
+     inkscape:zoom="0.18152809"
+     inkscape:cx="2699.3067"
+     inkscape:cy="1093.4947"
      inkscape:document-units="mm"
      inkscape:current-layer="layer1"
      showgrid="false"
-     inkscape:window-width="2496"
-     inkscape:window-height="1554"
-     inkscape:window-x="-12"
-     inkscape:window-y="58"
+     inkscape:window-width="1920"
+     inkscape:window-height="1009"
+     inkscape:window-x="-8"
+     inkscape:window-y="-8"
      inkscape:window-maximized="1"
      inkscape:pagecheckerboard="true"
-     showguides="false" />
+     showguides="false"
+     inkscape:showpageshadow="2"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:export-bgcolor="#ffffffff" />
   <metadata
      id="metadata5">
     <rdf:RDF>
@@ -241,7 +244,7 @@
        x="1088.9668"
        y="-222.22162"
        mask="url(#mask62795-23)"
-       transform="matrix(1.3333333,0,0,1.3333333,-623.95303,194.17164)" />
+       transform="matrix(1.3333333,0,0,1.3333333,-623.95303,202.6383)" />
     <rect
        style="fill:#ffffff;fill-opacity:1;fill-rule:nonzero;stroke:none;stroke-width:0.341126;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        id="rect1083-9"
@@ -282,7 +285,7 @@
          x="30.051676"
          y="-394.64862"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan1452">ends. This can happen suddenly and the other player</tspan><tspan
+         id="tspan1452">ends. This can happen suddenly, and the other player</tspan><tspan
          sodipodi:role="line"
          x="30.051676"
          y="-372.60001"
@@ -311,180 +314,150 @@
        y="-167.24704"
        id="text1464"><tspan
          sodipodi:role="line"
-         id="tspan1462"
          x="30.051676"
          y="-167.24704"
-         style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px">Each piece has <tspan
-   style="font-weight:bold"
-   id="tspan125886">pips</tspan> and <tspan
-   style="font-weight:bold"
-   id="tspan126608">shields</tspan>. The pips show the</tspan><tspan
-         sodipodi:role="line"
-         x="30.051676"
-         y="-145.19841"
          style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px"
-         id="tspan1468">number of spaces the piece can move in a single turn.</tspan><tspan
-         sodipodi:role="line"
-         x="30.051676"
-         y="-123.14979"
-         style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px"
-         id="tspan1470">The shields show which sides of the piece can <tspan
-   style="font-weight:bold"
-   id="tspan135139">attack</tspan></tspan><tspan
-         sodipodi:role="line"
-         x="30.051676"
-         y="-101.10117"
-         style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px"
-         id="tspan1466">and <tspan
-   style="font-weight:bold"
-   id="tspan136213">defend</tspan>. The pieces are as follows:</tspan></text>
+         id="tspan1466">The pieces are as follows:</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        x="65.324959"
-       y="-19.842482"
+       y="-84.92997"
        id="text1752"><tspan
          sodipodi:role="line"
          id="tspan1750"
          x="65.324959"
-         y="-19.842482"
+         y="-84.92997"
          style="font-weight:bold;text-align:center;text-anchor:middle;stroke-width:0.264583px">Kicker</tspan><tspan
          sodipodi:role="line"
          x="65.324959"
-         y="-6.6133156"
+         y="-71.700844"
          style="text-align:center;text-anchor:middle;stroke-width:0.264583px"
          id="tspan1754">4 per player</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        x="173.63858"
-       y="-20.00526"
+       y="-85.092751"
        id="text1752-9"><tspan
          sodipodi:role="line"
          id="tspan1750-4"
          x="173.63858"
-         y="-20.00526"
-         style="font-weight:bold;text-align:center;text-anchor:middle;stroke-width:0.264583px">Leaper</tspan><tspan
+         y="-85.092751"
+         style="font-weight:bold;text-align:center;text-anchor:middle;stroke-width:0.264583px">Sprinter</tspan><tspan
          sodipodi:role="line"
          x="173.63858"
-         y="-6.7760944"
+         y="-71.863625"
          style="text-align:center;text-anchor:middle;stroke-width:0.264583px"
          id="tspan1754-9">3 per player</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        x="282.1124"
-       y="-20.00526"
+       y="-85.092751"
        id="text1752-9-0"><tspan
          sodipodi:role="line"
          id="tspan1750-4-9"
          x="282.1124"
-         y="-20.00526"
+         y="-85.092751"
          style="font-weight:bold;text-align:center;text-anchor:middle;stroke-width:0.264583px">Lancer</tspan><tspan
          sodipodi:role="line"
          x="282.1124"
-         y="-6.7760944"
+         y="-71.863625"
          style="text-align:center;text-anchor:middle;stroke-width:0.264583px"
          id="tspan1754-9-1">2 per player</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        x="390.57074"
-       y="-19.842482"
+       y="-84.92997"
        id="text1752-9-7"><tspan
          sodipodi:role="line"
          id="tspan1750-4-7"
          x="390.57074"
-         y="-19.842482"
+         y="-84.92997"
          style="font-weight:bold;text-align:center;text-anchor:middle;stroke-width:0.264583px">Blocker</tspan><tspan
          sodipodi:role="line"
          x="390.57074"
-         y="-6.6133156"
+         y="-71.700844"
          style="text-align:center;text-anchor:middle;stroke-width:0.264583px"
          id="tspan1754-9-11">2 per player</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        x="498.8353"
-       y="-19.842482"
+       y="-84.92997"
        id="text1752-9-5"><tspan
          sodipodi:role="line"
          id="tspan1750-4-97"
          x="498.8353"
-         y="-19.842482"
-         style="font-weight:bold;text-align:center;text-anchor:middle;stroke-width:0.264583px">Crasher</tspan><tspan
+         y="-84.92997"
+         style="font-weight:bold;text-align:center;text-anchor:middle;stroke-width:0.264583px">Crusher</tspan><tspan
          sodipodi:role="line"
          x="498.8353"
-         y="-6.6133156"
+         y="-71.700844"
          style="text-align:center;text-anchor:middle;stroke-width:0.264583px"
          id="tspan1754-9-7">1 per player</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        x="27.467855"
-       y="39.98497"
+       y="71.205811"
        id="text1820"><tspan
          sodipodi:role="line"
          id="tspan1818"
          x="27.467855"
-         y="39.98497"
+         y="71.205811"
          style="font-weight:bold;font-size:35.2778px;stroke-width:0.264583px">Setting Up</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        x="29.414333"
-       y="75.087761"
+       y="102.60442"
        id="text1824"><tspan
          sodipodi:role="line"
          id="tspan1822"
          x="29.414333"
-         y="75.087761"
-         style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px">Each player arrays their pieces in the two rows of the</tspan><tspan
+         y="102.60442"
+         style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px">Each player arrays their pieces in their home two rows</tspan><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="97.136375"
+         y="124.65304"
          style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px"
-         id="tspan1830">board in the following pattern:</tspan><tspan
+         id="tspan22">of the board in the following pattern:</tspan><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="112.94247"
+         y="140.26463"
          id="tspan1834" /><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="126.17164"
+         y="153.49376"
          id="tspan1836" /><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="139.4008"
+         y="166.72289"
          id="tspan1838" /><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="152.62997"
+         y="179.95201"
          id="tspan1840" /><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="165.85913"
+         y="193.18114"
          id="tspan1842" /><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="179.0883"
+         y="206.41026"
          id="tspan1844" /><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="192.31747"
+         y="219.63939"
          id="tspan1826" /><tspan
          sodipodi:role="line"
          x="29.414333"
-         y="211.78915"
+         y="232.86852"
          style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px"
-         id="tspan1828">Whichever player goes first makes <tspan
-   style="font-weight:bold"
-   id="tspan104994">one fewer move</tspan> on</tspan><tspan
-         sodipodi:role="line"
-         x="29.414333"
-         y="233.83775"
-         style="font-size:17.6389px;line-height:125%;stroke-width:0.264583px"
-         id="tspan1832">their first turn.</tspan></text>
+         id="tspan1832" /></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:1.5875px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
@@ -506,7 +479,7 @@
          x="565.0517"
          y="-438.74588"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2595">On each turn, the player can move 2 different pieces</tspan><tspan
+         id="tspan2595">On each turn, you may move 2 different pieces</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-416.69727"
@@ -516,141 +489,155 @@
          x="565.0517"
          y="-394.64862"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2599">attack, in any order they choose.</tspan><tspan
+         id="tspan16">attack, in any order you choose. Skipping any of these </tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-372.60001"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2633"> </tspan><tspan
+         id="tspan17">steps is also permitted. Whichever player goes first is</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-350.55139"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2587">When <tspan
+         id="tspan23"><tspan
    style="font-weight:bold"
-   id="tspan11656">moving</tspan> a piece, you can move a number of</tspan><tspan
+   id="tspan43">limited to one move</tspan> on their first turn.</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="-328.50275"
-         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2603">spaces equal to the number of pips on the piece. You</tspan><tspan
-         sodipodi:role="line"
-         x="565.0517"
-         y="-306.45413"
-         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan73998">can change directions, but not move diagonally. You can</tspan><tspan
-         sodipodi:role="line"
-         x="565.0517"
-         y="-284.40549"
-         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2605">choose to move a piece fewer spaces than its limit, but</tspan><tspan
-         sodipodi:role="line"
-         x="565.0517"
-         y="-262.35687"
-         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2607">if you interrupt movement before you have reached the</tspan><tspan
-         sodipodi:role="line"
-         x="565.0517"
-         y="-240.30824"
-         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2662">limit so you can rotate or attack, that move is over.</tspan><tspan
-         sodipodi:role="line"
-         x="565.0517"
-         y="-218.25961"
-         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan86883">Pieces also cannot jump over other pieces.</tspan><tspan
-         sodipodi:role="line"
-         x="565.0517"
-         y="-205.8665"
+         y="-338.15826"
          style="font-weight:normal;font-size:7.05556px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2629"> </tspan><tspan
+         id="tspan2633"> </tspan><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="-319.68329"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan2603">You may <tspan
+   style="font-weight:bold"
+   id="tspan11656">move </tspan>a piece by a number of spaces equal to</tspan><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="-297.63467"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan73998">its number of pips.</tspan><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="-275.58606"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan7">     You <tspan
+   style="font-weight:bold"
+   id="tspan26">may</tspan> change directions midstream.</tspan><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="-253.53743"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan2662">     You <tspan
+   style="font-weight:bold"
+   id="tspan27">may</tspan> move fewer spaces than the maximum.</tspan><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="-231.4888"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan86883">     You <tspan
+   style="font-weight:bold"
+   id="tspan44">may</tspan> <tspan
+   style="font-weight:bold"
+   id="tspan28">not</tspan> move diagonally.</tspan><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="-209.44017"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan2629">     You <tspan
+   style="font-weight:bold"
+   id="tspan45">may</tspan> <tspan
+   style="font-weight:bold"
+   id="tspan29">not</tspan> jump over other pieces.</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-187.39154"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan42" /><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="-165.34293"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
          id="tspan2627"><tspan
    style="font-weight:bold"
    id="tspan18700">Rotating</tspan> pieces is crucial for proper shield positioning.</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="-165.34293"
+         y="-143.2943"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
          id="tspan2701">Once per turn you may rotate any one piece to point</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="-143.2943"
+         y="-121.24567"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
          id="tspan2703">in any direction you choose.</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="-130.90117"
+         y="-108.85255"
          style="font-weight:normal;font-size:7.05556px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
          id="tspan2631"> </tspan><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="-112.42622"
-         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2591"><tspan
-   style="font-weight:bold"
-   id="tspan18800">Attacking</tspan> is where shields matter. Pieces can only</tspan><tspan
-         sodipodi:role="line"
-         x="565.0517"
          y="-90.377594"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2635">attack other pieces when the attacking piece has a shield</tspan><tspan
+         id="tspan2635"><tspan
+   style="font-weight:bold"
+   id="tspan18800">Attacking</tspan> is where shields matter. You may only attack</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-68.328964"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2637">facing a side of the defending piece that lacks a shield.</tspan><tspan
+         id="tspan2637">when your piece has a shield facing a side of the</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-46.280338"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2705"> </tspan><tspan
+         id="tspan11">defending piece which lacks a shield.</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-24.231712"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2707"> </tspan><tspan
+         id="tspan2705" /><tspan
          sodipodi:role="line"
          x="565.0517"
          y="-2.1830869"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2709"> </tspan><tspan
+         id="tspan12"> </tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="19.86554"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2721"> </tspan><tspan
+         id="tspan2707"> </tspan><tspan
          sodipodi:role="line"
          x="565.0517"
          y="41.914165"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2593" /><tspan
+         id="tspan2593"> </tspan><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="54.950981"
-         style="font-weight:normal;font-size:7.76111px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan40347" /><tspan
-         sodipodi:role="line"
-         x="565.0517"
-         y="73.664177"
+         y="63.962791"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan40349" /><tspan
+         id="tspan14" /><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="95.712807"
+         y="86.011414"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan9588">When a piece attacks another, the piece being attacked</tspan><tspan
+         id="tspan25" /><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="117.76143"
+         y="108.06004"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
-         id="tspan2664">is removed from play and the attacking piece occupies</tspan><tspan
+         id="tspan30">When a piece attacks another, the attacked piece</tspan><tspan
          sodipodi:role="line"
          x="565.0517"
-         y="139.81006"
+         y="130.10867"
+         style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
+         id="tspan2664">is removed from play and the attacking piece takes</tspan><tspan
+         sodipodi:role="line"
+         x="565.0517"
+         y="152.15729"
          style="font-weight:normal;font-size:17.6389px;line-height:125%;text-align:start;text-anchor:start;stroke-width:0.264583px"
          id="tspan2670">its space on the board.</tspan></text>
     <image
@@ -663,7 +650,7 @@
        x="1088.9668"
        y="-222.22162"
        mask="url(#mask62795)"
-       transform="matrix(1.3333333,0,0,1.3333333,-905.65536,8.3247798)" />
+       transform="matrix(1.3333333,0,0,1.3333333,-895.07202,16.791447)" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -674,7 +661,7 @@
        x="1088.9668"
        y="-222.22162"
        mask="url(#mask62795-7)"
-       transform="matrix(1.3333333,0,0,1.3333333,-805.19612,194.17164)" />
+       transform="matrix(1.3333333,0,0,1.3333333,-805.19612,202.6383)" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -685,7 +672,7 @@
        x="1088.9668"
        y="-222.22162"
        mask="url(#mask62795-2)"
-       transform="matrix(1.3333333,0,0,1.3333333,-723.62895,8.3247798)" />
+       transform="matrix(1.3333333,0,0,1.3333333,-713.04561,16.791447)" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -696,53 +683,53 @@
        x="1088.9668"
        y="-222.22162"
        mask="url(#mask62795-1)"
-       transform="matrix(1.3333333,0,0,1.3333333,-544.24846,8.3247798)" />
+       transform="matrix(1.3333333,0,0,1.3333333,-533.66512,16.791447)" />
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="1021.5293"
-       y="15.034125"
+       x="1032.1125"
+       y="23.500793"
        id="text3799"><tspan
          sodipodi:role="line"
          id="tspan3797"
-         x="1021.5293"
-         y="15.034125"
+         x="1032.1125"
+         y="23.500793"
          style="font-weight:normal;font-size:35.2778px;fill:#0ca300;fill-opacity:1;stroke-width:0.264583px">✓</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="848.35992"
-       y="11.1329"
+       x="858.9433"
+       y="19.599569"
        id="text3803"><tspan
          sodipodi:role="line"
          id="tspan3801"
-         x="848.35992"
-         y="11.1329"
+         x="858.9433"
+         y="19.599569"
          style="font-weight:bold;font-size:21.1667px;fill:#cd0000;fill-opacity:1;stroke-width:0.264583px">X</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:125%;font-family:Sans;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="665.76355"
-       y="11.1329"
+       x="676.34692"
+       y="19.599569"
        id="text3803-8"><tspan
          sodipodi:role="line"
          id="tspan3801-7"
-         x="665.76355"
-         y="11.1329"
+         x="676.34692"
+         y="19.599569"
          style="font-weight:bold;font-size:21.1667px;fill:#cd0000;fill-opacity:1;stroke-width:0.264583px">X</tspan></text>
     <rect
        style="fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none;stroke-width:0.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        id="rect4395"
        width="36.649654"
        height="6.8504033"
-       x="800.43488"
-       y="186.47855" />
+       x="789.85144"
+       y="194.94525" />
     <path
        sodipodi:type="star"
        style="fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:none;stroke-width:0.5;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        id="path4397"
        sodipodi:sides="3"
-       sodipodi:cx="842.59957"
+       sodipodi:cx="842.59955"
        sodipodi:cy="189.90375"
        sodipodi:r1="11.03"
        sodipodi:r2="5.5149999"
@@ -753,7 +740,8 @@
        inkscape:randomized="0"
        d="m 837.08455,199.45601 0,-19.10452 16.545,9.55226 z"
        inkscape:transform-center-x="-2.75749"
-       inkscape:transform-center-y="-8.8531187e-06" />
+       inkscape:transform-center-y="-8.8531187e-06"
+       transform="translate(-10.583334,8.4666659)" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -774,8 +762,8 @@
        id="image10180"
        x="131.59717"
        y="-521.56232"
-       mask="url(#mask10716)"
-       transform="matrix(1.2379513,0,0,1.2379513,-42.582638,432.16005)" />
+       mask="url(#mask21)"
+       transform="matrix(1.2379513,0,0,1.2379513,-42.582638,480.84345)" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -784,7 +772,7 @@
        xlink:href="Pieces/black_kicker.svg"
        id="image11124-1"
        x="162"
-       y="115.60912" />
+       y="164.29245" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -793,7 +781,7 @@
        xlink:href="Pieces/black_blocker.svg"
        id="image10986-8-4"
        x="198"
-       y="115.60912" />
+       y="164.29245" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -802,7 +790,7 @@
        xlink:href="Pieces/black_blocker.svg"
        id="image10986"
        x="368.50742"
-       y="-84.420319" />
+       y="-149.50789" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -811,7 +799,7 @@
        xlink:href="Pieces/black_kicker.svg"
        id="image11124-1-6-4"
        x="306"
-       y="115.60912" />
+       y="164.29245" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -819,7 +807,7 @@
        height="25"
        xlink:href="Pieces/black_blocker.svg"
        id="image10986-8"
-       x="-140.60912"
+       x="-189.2924"
        y="342"
        transform="rotate(-90)" />
     <image
@@ -830,7 +818,7 @@
        xlink:href="Pieces/black_crasher.svg"
        id="image11054"
        x="477.07428"
-       y="-84.420319" />
+       y="-149.50789" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -839,7 +827,7 @@
        xlink:href="Pieces/black_kicker.svg"
        id="image11124-1-6"
        x="234"
-       y="115.60912" />
+       y="164.29245" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -848,7 +836,7 @@
        xlink:href="Pieces/black_crasher.svg"
        id="image11054-9"
        x="270"
-       y="115.60912" />
+       y="164.29245" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -857,7 +845,7 @@
        xlink:href="Pieces/black_kicker.svg"
        id="image11124"
        x="43.044582"
-       y="-84.420319" />
+       y="-149.50789" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -866,7 +854,7 @@
        xlink:href="Pieces/black_kicker.svg"
        id="image11124-1-6-4-2"
        x="378"
-       y="115.60912" />
+       y="164.29245" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -875,7 +863,7 @@
        xlink:href="Pieces/black_lancer.svg"
        id="image11192"
        x="260.04907"
-       y="-84.420319" />
+       y="-149.50789" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -884,7 +872,7 @@
        xlink:href="Pieces/black_leaper.svg"
        id="image11264-6"
        x="198"
-       y="151.60899" />
+       y="200.29228" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -893,7 +881,7 @@
        xlink:href="Pieces/black_lancer.svg"
        id="image11192-6"
        x="234"
-       y="151.60899" />
+       y="200.29228" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -902,7 +890,7 @@
        xlink:href="Pieces/black_leaper.svg"
        id="image11264-6-9"
        x="270"
-       y="151.60899" />
+       y="200.29228" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -911,7 +899,7 @@
        xlink:href="Pieces/black_lancer.svg"
        id="image11192-6-0"
        x="306"
-       y="151.60899" />
+       y="200.29228" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -920,7 +908,7 @@
        xlink:href="Pieces/black_leaper.svg"
        id="image11264"
        x="151.59074"
-       y="-84.420319" />
+       y="-149.50789" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -929,50 +917,50 @@
        xlink:href="Pieces/black_leaper.svg"
        id="image11264-6-9-2"
        x="342"
-       y="151.60899" />
+       y="200.29228" />
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:1.25;font-family:sans-serif;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583"
-       x="635.06165"
-       y="58.285511"
+       x="645.64502"
+       y="66.752182"
        id="text43095"><tspan
          sodipodi:role="line"
          id="tspan43093"
          style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10.5833px;font-family:Sans;-inkscape-font-specification:Sans;text-align:center;text-anchor:middle;stroke-width:0.264583"
-         x="635.06165"
-         y="58.285511">Black is not</tspan><tspan
+         x="645.64502"
+         y="66.752182">Black is not</tspan><tspan
          sodipodi:role="line"
          style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10.5833px;font-family:Sans;-inkscape-font-specification:Sans;text-align:center;text-anchor:middle;stroke-width:0.264583"
-         x="635.06165"
-         y="71.514633"
+         x="645.64502"
+         y="79.981308"
          id="tspan53759">facing White</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:1.25;font-family:sans-serif;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583"
-       x="817.24567"
-       y="58.337189"
+       x="827.82904"
+       y="66.803856"
        id="text54423"><tspan
          sodipodi:role="line"
          id="tspan54421"
          style="text-align:center;text-anchor:middle;stroke-width:0.264583"
-         x="817.24567"
-         y="58.337189">White is defending</tspan><tspan
+         x="827.82904"
+         y="66.803856">White is defending</tspan><tspan
          sodipodi:role="line"
          style="text-align:center;text-anchor:middle;stroke-width:0.264583"
-         x="817.24567"
-         y="71.566315"
+         x="827.82904"
+         y="80.032982"
          id="tspan54881">against Black</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:10.5833px;line-height:1.25;font-family:sans-serif;fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.264583"
-       x="938.07697"
-       y="58.285511"
+       x="948.66034"
+       y="66.752182"
        id="text58677"><tspan
          sodipodi:role="line"
          id="tspan58675"
          style="stroke-width:0.264583"
-         x="938.07697"
-         y="58.285511">Black can attack White</tspan></text>
+         x="948.66034"
+         y="66.752182">Black can attack White</tspan></text>
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -980,8 +968,8 @@
        height="30.000046"
        xlink:href="Pieces/black_kicker.svg"
        id="image62825"
-       x="589.96893"
-       y="-12.268631" />
+       x="600.55231"
+       y="-3.8019536" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -989,8 +977,8 @@
        height="30.000046"
        xlink:href="Pieces/black_kicker.svg"
        id="image62825-8"
-       x="-12.284343"
-       y="-802.24347"
+       x="-3.8176663"
+       y="-812.82684"
        transform="rotate(90)" />
     <image
        preserveAspectRatio="none"
@@ -999,7 +987,7 @@
        height="30.000046"
        xlink:href="Pieces/black_kicker.svg"
        id="image62825-8-6"
-       x="173.71049"
+       x="182.1772"
        y="-720.49451"
        transform="rotate(90)" />
     <image
@@ -1009,8 +997,8 @@
        height="30.000046"
        xlink:href="Pieces/black_kicker.svg"
        id="image62825-8-9"
-       x="-12.276816"
-       y="-981.54193"
+       x="-3.8101399"
+       y="-992.12531"
        transform="rotate(90)" />
     <image
        preserveAspectRatio="none"
@@ -1019,8 +1007,8 @@
        height="30.000046"
        xlink:href="Pieces/white_kicker.svg"
        id="image62891"
-       x="628.71918"
-       y="-12.158862" />
+       x="639.30255"
+       y="-3.6921856" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -1028,8 +1016,8 @@
        height="30.000046"
        xlink:href="Pieces/white_kicker.svg"
        id="image62891-7"
-       x="-17.723227"
-       y="810.50464"
+       x="-26.18989"
+       y="821.08801"
        transform="rotate(-90)" />
     <image
        preserveAspectRatio="none"
@@ -1038,8 +1026,8 @@
        height="30.000046"
        xlink:href="Pieces/white_kicker.svg"
        id="image62891-7-1"
-       x="989.92444"
-       y="-12.276819" />
+       x="1000.5078"
+       y="-3.8101418" />
     <image
        preserveAspectRatio="none"
        inkscape:svg-dpi="96"
@@ -1047,7 +1035,7 @@
        height="30.000046"
        xlink:href="Pieces/black_kicker.svg"
        id="image62825-8-7"
-       x="173.69016"
+       x="182.15686"
        y="-940.51782"
        transform="rotate(90)" />
     <image
@@ -1058,7 +1046,7 @@
        xlink:href="Pieces/white_kicker.svg"
        id="image62891-7-1-2"
        x="728.76715"
-       y="173.70541" />
+       y="182.17212" />
     <circle
        style="fill:#000000;fill-opacity:1;fill-rule:nonzero;stroke:#000000;stroke-width:0.736165;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        id="path815-62"
@@ -1563,5 +1551,63 @@
        cy="-523"
        r="7.1319175"
        transform="scale(-1,1)" />
+    <circle
+       style="fill:#000000;stroke-width:1"
+       id="path14"
+       cx="582.46844"
+       cy="-281.14941"
+       r="4.7825327" />
+    <circle
+       style="fill:#000000;stroke-width:1"
+       id="path14-4"
+       cx="582.46844"
+       cy="-259.28073"
+       r="4.7825327" />
+    <circle
+       style="fill:#000000;stroke-width:1"
+       id="path14-6"
+       cx="582.46844"
+       cy="-237.41206"
+       r="4.7825327" />
+    <circle
+       style="fill:#000000;stroke-width:1"
+       id="path14-5"
+       cx="582.46844"
+       cy="-215.54335"
+       r="4.7825327" />
+    <text
+       xml:space="preserve"
+       style="font-size:17.6389px;font-family:Calibri;-inkscape-font-specification:Calibri;fill:#000000;stroke-width:1"
+       x="30.051676"
+       y="-41.025051"
+       id="text33"><tspan
+         sodipodi:role="line"
+         id="tspan33"
+         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:17.6389px;font-family:sans;-inkscape-font-specification:sans;stroke-width:1"
+         x="30.051676"
+         y="-41.025051">Each piece has <tspan
+   style="font-weight:bold"
+   id="tspan37">pips</tspan> and <tspan
+   style="font-weight:bold"
+   id="tspan38">shields</tspan>. The pips show the</tspan><tspan
+         sodipodi:role="line"
+         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:17.6389px;font-family:sans;-inkscape-font-specification:sans;stroke-width:1"
+         x="30.051676"
+         y="-18.317961"
+         id="tspan34">number of spaces the piece can move in a single turn.</tspan><tspan
+         sodipodi:role="line"
+         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:17.6389px;font-family:sans;-inkscape-font-specification:sans;stroke-width:1"
+         x="30.051676"
+         y="4.3891311"
+         id="tspan35">The shields show which sides of the piece can <tspan
+   style="font-weight:bold"
+   id="tspan39">attack</tspan></tspan><tspan
+         sodipodi:role="line"
+         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:17.6389px;font-family:sans;-inkscape-font-specification:sans;stroke-width:1"
+         x="30.051676"
+         y="27.096222"
+         id="tspan36">and <tspan
+   style="font-weight:bold"
+   id="tspan40">defend</tspan>. </tspan></text>
   </g>
 </svg>
