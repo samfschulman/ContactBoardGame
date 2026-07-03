@@ -48,7 +48,7 @@ class Lancer(Piece):
             **kwargs
         )
 
-class Leaper(Piece):
+class Sprinter(Piece):
     
     def __init__(self, *args, **kwargs):
         super().__init__(
@@ -68,7 +68,7 @@ class Blocker(Piece):
             **kwargs
         )
 
-class Crasher(Piece):
+class Crusher(Piece):
     
     def __init__(self, *args, **kwargs):
         super().__init__(
@@ -95,28 +95,28 @@ class Board:
             (-3, -4): Kicker(direction = Direction.N, color = Color.WHITE),
             (-2, -4): Blocker(direction = Direction.N, color = Color.WHITE),
             (-1, -4): Kicker(direction = Direction.N, color = Color.WHITE),
-            (0, -4): Crasher(direction = Direction.N, color = Color.WHITE),
+            (0, -4): Crusher(direction = Direction.N, color = Color.WHITE),
             (1, -4): Kicker(direction = Direction.N, color = Color.WHITE),
             (2, -4): Blocker(direction = Direction.W, color = Color.WHITE),
             (3, -4): Kicker(direction = Direction.N, color = Color.WHITE),
-            (-2, -5): Leaper(direction = Direction.N, color = Color.WHITE),
+            (-2, -5): Sprinter(direction = Direction.N, color = Color.WHITE),
             (-1, -5): Lancer(direction = Direction.N, color = Color.WHITE),
-            (0, -5): Leaper(direction = Direction.N, color = Color.WHITE),
+            (0, -5): Sprinter(direction = Direction.N, color = Color.WHITE),
             (1, -5): Lancer(direction = Direction.N, color = Color.WHITE),
-            (2, -5): Leaper(direction = Direction.N, color = Color.WHITE),
+            (2, -5): Sprinter(direction = Direction.N, color = Color.WHITE),
             
             (-3, 4): Kicker(direction = Direction.S, color = Color.BLACK),
             (-2, 4): Blocker(direction = Direction.E, color = Color.BLACK),
             (-1, 4): Kicker(direction = Direction.S, color = Color.BLACK),
-            (0, 4): Crasher(direction = Direction.S, color = Color.BLACK),
+            (0, 4): Crusher(direction = Direction.S, color = Color.BLACK),
             (1, 4): Kicker(direction = Direction.S, color = Color.BLACK),
             (2, 4): Blocker(direction = Direction.S, color = Color.BLACK),
             (3, 4): Kicker(direction = Direction.S, color = Color.BLACK),
-            (-2, 5): Leaper(direction = Direction.S, color = Color.BLACK),
+            (-2, 5): Sprinter(direction = Direction.S, color = Color.BLACK),
             (-1, 5): Lancer(direction = Direction.S, color = Color.BLACK),
-            (0, 5): Leaper(direction = Direction.S, color = Color.BLACK),
+            (0, 5): Sprinter(direction = Direction.S, color = Color.BLACK),
             (1, 5): Lancer(direction = Direction.S, color = Color.BLACK),
-            (2, 5): Leaper(direction = Direction.S, color = Color.BLACK),
+            (2, 5): Sprinter(direction = Direction.S, color = Color.BLACK),
         }
 
     def get_pieces(self, color:Color) -> dict[tuple[int, int], Piece]:
