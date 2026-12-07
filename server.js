@@ -21,11 +21,10 @@ const TYPES = {
   blocker:  { pips:1, shields:[0,1],     name:'Blocker'  },
   crusher:  { pips:1, shields:[0,1,3],   name:'Crusher'  },
 };
-
-// Starting facing per NEAR‑row position (board columns 1..7). 0=N,1=E,2=S,3=W.
+// Starting facing per NEAR-row position (board columns 1..7). 0=N,1=E,2=S,3=W.
 // Blockers get a distinct orientation so each has one shield toward the play
 // area ("ahead") and one shield toward the centre (away from the side board
-// edge), mirrored left/right.  All other pieces simply face the play area.
+// edge), mirrored left/right. All other pieces simply face the play area.
 const NEAR_FACING = {
   0: [2, 1, 2, 2, 2, 2, 2],  // Black: left blocker f=1 -> {S,E}; right blocker f=2 -> {S,W}
   1: [0, 0, 0, 0, 0, 3, 0],  // White: left blocker f=0 -> {N,E}; right blocker f=3 -> {N,W}
@@ -36,6 +35,9 @@ const BLACK_BACK = ['sprinter','lancer','sprinter','lancer','sprinter'];        
 
 // ---------- State ----------
 let state = null;
+let hist = [];                                  // per-turn snapshots for undo
+const clone = s => JSON.parse(JSON.stringify(s)); // state is plain JSON; deep copy
+
 function budgetFor(p, first){
   // first turn: only ONE move, but rotate/attack allowances remain
   return first ? {moves:1, rotate:true, attack:true}
@@ -60,21 +62,24 @@ function occupied(s){ const set = new Set(); for(const p of s.pieces) if(!p.remo
 function pieceAt(s,r,c){ return s.pieces.find(p => !p.removed && p.r===r && p.c===c); }
 
 function moveOptions(s, piece){
+  // Any square reachable by <= pips orthogonal steps through empty squares,
+  // changing direction freely (no turn cap, reversing allowed but never useful).
   const pips = TYPES[piece.type].pips, occ = occupied(s);
-  const out = [], seen = new Set();
-  function walk(r, c, prevDir, steps, turned){
+  const out = [];
+  const seen = new Set(piece.r+','+piece.c);
+  const stack = [[piece.r, piece.c, 0]];
+  while(stack.length){
+    const [r, c, steps] = stack.pop();
+    if(steps >= pips) continue;
     for(let d=0; d<4; d++){
-      if(prevDir !== null && d === (prevDir+2)%4) continue;   // no reversing
-      const isTurn = prevDir !== null && d !== prevDir;
-      if(isTurn && turned) continue;                          // at most one turn
       const nr = r+DR[d], nc = c+DC[d];
-      if(!inB(nr,nc) || occ.has(nr+','+nc)) continue;
+      if(!inB(nr,nc) || occ.has(nr+','+nc)) continue;   // off-board or blocked -> can't pass
       const k = nr+','+nc;
-      if(!seen.has(k)){ seen.add(k); out.push([nr,nc]); }
-      if(steps+1 < pips) walk(nr,nc,d,steps+1,isTurn||turned);
+      if(seen.has(k)) continue;
+      seen.add(k); out.push([nr,nc]);
+      stack.push([nr,nc, steps+1]);
     }
   }
-  walk(piece.r, piece.c, null, 0, false);
   return out;
 }
 
@@ -86,7 +91,7 @@ function attackOptions(s, piece){
     const def = pieceAt(s,nr,nc);
     if(!def || def.owner === piece.owner) continue;
     if(!myShields.includes(d)) continue;
-    if(shieldDirs(def).includes((d+2)%4)) continue;           // defended
+    if(shieldDirs(def).includes((d+2)%4)) continue;   // defended
     out.push([nr,nc]);
   }
   return out;
@@ -110,6 +115,7 @@ function endTurn(){
   state.turn = 1 - state.turn;
   state.budget = budgetFor(state.turn, state.firstTurn[state.turn]);
   state.moved = [];
+  hist = [];
 }
 function maybeAutoEnd(){
   if(state.over) return;
@@ -124,7 +130,7 @@ function maybeAutoEnd(){
 const clients = [];
 const isCon = p => clients.some(c => c.player === p);
 function pub(msg){ for(const c of clients) if(c.ws.readyState===1) c.ws.send(JSON.stringify(msg)); }
-function pubState(){ pub({t:'state', state:Object.assign({}, state, {players:[isCon(0), isCon(1)]})}); }
+function pubState(){ pub({t:'state', state:Object.assign({}, state, {players:[isCon(0), isCon(1)], canUndo: hist.length>0})}); }
 function note(text){ pub({t:'msg', text}); }
 
 wss.on('connection', ws => {
@@ -141,9 +147,15 @@ wss.on('connection', ws => {
     }
     const me = clients.find(c => c.ws === ws);
     if(!me) return;
-    if(m.t === 'newGame'){ state = freshState(); pubState(); return; }
+    if(m.t === 'newGame'){ state = freshState(); hist = []; pubState(); return; }
     if(me.player === null || state.over) return;
     const p = me.player;
+    if(m.t === 'concede'){
+      state.winner = 1 - p;
+      state.over = true;
+      pubState();
+      return;
+    }
     if(state.turn !== p) return note('Not your turn.');
     switch(m.t){
       case 'select': {
@@ -162,6 +174,7 @@ wss.on('connection', ws => {
         if(state.budget.moves <= 0) return note('No moves left this turn.');
         if(state.moved.includes(pc.id)) return note('That piece already moved this turn.');
         if(!moveOptions(state,pc).some(([r,c]) => r===m.r && c===m.c)) return note('Illegal move.');
+        hist.push(clone());
         pc.r = m.r; pc.c = m.c;
         state.moved.push(pc.id); state.budget.moves--;
         if(!checkWin(state)) maybeAutoEnd();
@@ -173,6 +186,7 @@ wss.on('connection', ws => {
         if(!pc || pc.owner !== p || pc.removed) return note('Bad piece.');
         if(!state.budget.attack) return note('Attack already used this turn.');
         if(!attackOptions(state,pc).some(([r,c]) => r===m.r && c===m.c)) return note('Illegal attack.');
+        hist.push(clone());
         pieceAt(state, m.r, m.c).removed = true;
         pc.r = m.r; pc.c = m.c;
         state.budget.attack = false;
@@ -184,19 +198,19 @@ wss.on('connection', ws => {
         const pc = state.pieces.find(x => x.id === m.id);
         if(!pc || pc.owner !== p || pc.removed) return note('Bad piece.');
         if(!state.budget.rotate) return note('Rotation already used this turn.');
+        hist.push(clone());
         pc.facing = ((m.dir % 4) + 4) % 4;
         state.budget.rotate = false;
         pubState();
         break;
       }
-      case 'endTurn': endTurn(); pubState(); break;
-      case 'newGame': state = freshState(); pubState(); break;
-      case 'concede': {
-        state.winner = 1 - p;
-        state.over = true;
+      case 'undo': {
+        if(!hist.length) return note('Nothing to undo.');
+        state = hist.pop();
         pubState();
         break;
       }
+      case 'endTurn': endTurn(); pubState(); break;
     }
   });
   ws.on('close', () => {
