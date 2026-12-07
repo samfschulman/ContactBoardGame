@@ -191,6 +191,12 @@ wss.on('connection', ws => {
       }
       case 'endTurn': endTurn(); pubState(); break;
       case 'newGame': state = freshState(); pubState(); break;
+      case 'concede': {
+        state.winner = 1 - p;
+        state.over = true;
+        pubState();
+        break;
+      }
     }
   });
   ws.on('close', () => {

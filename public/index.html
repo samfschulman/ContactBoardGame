@@ -7,7 +7,8 @@
 <style>
   body{font-family:system-ui,sans-serif;background:#222;color:#eee;display:flex;flex-direction:column;align-items:center;margin:0;padding:12px}
   h1{font-size:22px;margin:8px 0}
-  #status{margin-bottom:10px;min-height:22px;font-size:14px;text-align:center;max-width:720px}
+  #status{margin-bottom:8px;min-height:20px;font-size:14px;text-align:center;max-width:760px}
+  #main{display:flex;gap:18px;align-items:center;justify-content:center;margin-top:4px}
   #board{display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(11,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
   .cell{position:relative;background:#bbb;cursor:pointer}
   .cell.home{background:#f5f5f5}
@@ -19,6 +20,21 @@
   .piece{position:absolute;inset:8%;border:1px solid #888;border-radius:6px;overflow:hidden;z-index:2}
   .piece.sel{outline:4px solid #1e88e5;outline-offset:-2px}
   .piece img{width:100%;height:100%;display:block}
+  #side{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
+  #turnChip{font-weight:600;padding:8px 10px;border-radius:6px;margin-bottom:14px;text-align:center;font-size:13px}
+  .chip.black{background:#111;color:#fff;border:1px solid #555}
+  .chip.white{background:#fff;color:#111}
+  .chip.win{background:#2e7d32;color:#fff}
+  .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .brow:last-child{margin-bottom:0}
+  .blab{font-size:13px;color:#ccc}
+  .dots{display:flex;gap:6px}
+  .dot{width:14px;height:14px;border-radius:50%}
+  .dot.m.on{background:#43a047}.dot.m.off{background:#21381f}
+  .dot.r.on{background:#7e57c2}.dot.r.off{background:#2c2544}
+  .dot.a.on{background:#e53935}.dot.a.off{background:#3a1c1c}
+  .dot.gray.on{background:#9a9a9a}
+  .dot.gray.off{background:#404040}
   #controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;justify-content:center}
   button{padding:6px 12px;border-radius:6px;border:0;cursor:pointer;background:#1e88e5;color:#fff;font-size:14px;display:inline-block}
   button:disabled{background:#555;cursor:default}
@@ -36,9 +52,18 @@
 <body>
 <h1>Contact</h1>
 <div id="status">Connecting…</div>
-<div id="board"></div>
+<div id="main">
+  <div id="board"></div>
+  <div id="side">
+    <div id="turnChip">—</div>
+    <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
+    <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
+    <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
+  </div>
+</div>
 <div id="controls">
   <button id="endTurn" disabled>End Turn</button>
+  <button id="concede" disabled style="background:#e53935">Concede</button>
   <button id="newGame">New Game</button>
 </div>
 <div id="turnBanner" class="hidden">Your turn</div>
@@ -57,7 +82,6 @@ const PIECE_IMG = {
 const FLIP = () => you === 0;
 const toCanon         = (dr, dc) => FLIP() ? [11-1-dr, 9-1-dc] : [dr, dc];
 const toDisplayFacing = f        => FLIP() ? (f + 2) % 4 : f;
-// board direction (0=N,1=E,2=S,3=W) from one square to an orthogonally adjacent square, else null
 const adjDir = (pr,pc,r,c) => { const dr=r-pr, dc=c-pc;
   if(dr===-1&&dc===0) return 0; if(dr===0&&dc===1) return 1;
   if(dr===1&&dc===0) return 2;  if(dr===0&&dc===-1) return 3; return null; };
@@ -115,7 +139,7 @@ function ding(){
 let turnFlashTimer=null;
 function turnFlash(){
   const el=document.getElementById('turnBanner');
-  el.classList.remove('flash'); void el.offsetWidth;     // restart animation
+  el.classList.remove('flash'); void el.offsetWidth;
   el.classList.remove('hidden'); el.classList.add('flash');
   ding();
   clearTimeout(turnFlashTimer);
@@ -123,8 +147,18 @@ function turnFlash(){
 }
 function maybeTurnFlash(){
   const isMine = !!(state && you!==null && state.turn===you && !state.over);
-  if(isMine && !wasMyTurn) turnFlash();
+  if(isMine && !wasMyTurn){ turnFlash(); lastActivity=Date.now(); }  // reset idle clock to start of your turn
   wasMyTurn = isMine;
+}
+
+function setDots(id,type,total,on,gray){
+  const el=document.getElementById(id); el.innerHTML='';
+  for(let i=0;i<total;i++){
+    const d=document.createElement('span');
+    const s = i<on ? 'on' : 'off';
+    d.className = gray ? ('dot gray '+s) : ('dot '+type+' '+s);
+    el.appendChild(d);
+  }
 }
 
 function render(){
@@ -170,22 +204,36 @@ function render(){
     });
     b.appendChild(cell);
   }
+
   const st=document.getElementById('status'); st.style.color='#eee';
   if(state.over){ st.textContent=(state.winner===0?'Black':'White')+' wins!'; st.style.color='#ffd54f'; }
   else if(you===null) st.textContent='Connected as spectator.';
   else if(!state.players[1-you]) st.textContent='Waiting for opponent to join…';
   else if(myTurn()){
-    let base='Your turn — moves: '+state.budget.moves+
-      ', rotate: '+(state.budget.rotate?'yes':'no')+
-      ', attack: '+(state.budget.attack?'yes':'no');
-    if(state.firstTurn[state.turn]) base+=' (first turn: one move only)';
+    let base='Your turn';
+    if(state.firstTurn[state.turn]) base+=' · first turn: one move only';
     if(rotateMode) base+=' · rotate: hover a side, click to set, Esc to cancel';
     else if(options && options.canRotate) base+=' · click your piece again to rotate';
     st.textContent=base;
   } else st.textContent='Waiting for opponent…';
+
   document.getElementById('endTurn').disabled = !myTurn();
+  document.getElementById('concede').disabled = !myTurn();
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
   if(state.over) document.getElementById('overlayText').textContent=(state.winner===0?'Black':'White')+' wins!';
+
+  // side panel: whose turn + remaining actions as dots
+  const chip=document.getElementById('turnChip');
+  if(state.over){ chip.textContent=(state.winner===0?'Black':'White')+' wins'; chip.className='chip win'; }
+  else { const t=state.turn; chip.textContent=(t===0?'Black':'White')+' to move'; chip.className='chip '+(t===0?'black':'white'); }
+  const mine = myTurn();
+  const bb = (mine || !state.over) ? state.budget : null;   // budget of whoever's turn: you, or the opponent
+  const onM = bb ? Math.max(0,Math.min(2,bb.moves)) : 0;
+  const onR = bb ? (bb.rotate?1:0) : 0;
+  const onA = bb ? (bb.attack?1:0) : 0;
+  setDots('dot-moves','m',2, onM, !mine);
+  setDots('dot-rotate','r',1, onR, !mine);
+  setDots('dot-attack','a',1, onA, !mine);
 }
 
 function onCell(r,c){
@@ -196,8 +244,8 @@ function onCell(r,c){
   const ad = sel ? adjDir(sel.r,sel.c,r,c) : null;
 
   if(rotateMode){
-    if(ad!==null){ send({t:'rotate', id:options.id, dir:ad}); return; }   // confirm rotation
-    rotateMode=false; render(); return;                                  // outside the 4 sides -> cancel
+    if(ad!==null){ send({t:'rotate', id:options.id, dir:ad}); return; }
+    rotateMode=false; render(); return;
   }
   if(options){
     if(options.moves.some(([a,b2])=>a===r&&b2===c)){ send({t:'move',id:options.id,r,c}); return; }
@@ -212,12 +260,9 @@ function onCell(r,c){
 }
 
 document.getElementById('endTurn').addEventListener('click', ()=>{ bump(); send({t:'endTurn'}); });
-document.getElementById('newGame').addEventListener('click', ()=>{
-  bump(); if(confirm('Start a new game? The current game will be reset.')) send({t:'newGame'});
-});
-document.getElementById('overlayNew').addEventListener('click', ()=>{
-  bump(); if(confirm('Start a new game?')) send({t:'newGame'});
-});
+document.getElementById('concede').addEventListener('click', ()=>{ bump(); if(confirm('Concede this game? You will lose.')) send({t:'concede'}); });
+document.getElementById('newGame').addEventListener('click', ()=>{ bump(); if(confirm('Start a new game? The current game will be reset.')) send({t:'newGame'}); });
+document.getElementById('overlayNew').addEventListener('click', ()=>{ bump(); if(confirm('Start a new game?')) send({t:'newGame'}); });
 document.addEventListener('keydown', (e)=>{
   if(e.key==='Escape'){
     bump();
@@ -226,16 +271,14 @@ document.addEventListener('keydown', (e)=>{
   }
 });
 
-// pulse End Turn after 1 minute of inactivity on your turn
+// pulse End Turn after 60s of inactivity on your turn
 setInterval(()=>{
   const el=document.getElementById('endTurn');
   const pulse = myTurn() && !el.disabled && (Date.now()-lastActivity > 60000);
   el.classList.toggle('pulse', !!pulse);
 }, 1000);
 
-// unlock audio on first interaction (browser autoplay policy)
 window.addEventListener('pointerdown', ensureAudio);
-
 connect();
 </script>
 </body>
