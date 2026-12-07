@@ -106,9 +106,6 @@ function checkWin(s){
   }
   return false;
 }
-function hasAttack(p){
-  return state.pieces.some(x => !x.removed && x.owner===p && attackOptions(state,x).length);
-}
 function endTurn(){
   if(state.over) return;
   state.firstTurn[state.turn] = false;
@@ -116,14 +113,6 @@ function endTurn(){
   state.budget = budgetFor(state.turn, state.firstTurn[state.turn]);
   state.moved = [];
   hist = [];
-}
-function maybeAutoEnd(){
-  if(state.over) return;
-  const b = state.budget;
-  if(b.moves > 0) return;
-  if(b.rotate) return;
-  if(b.attack && hasAttack(state.turn)) return;   // attack still possible
-  endTurn();
 }
 
 // ---------- Clients ----------
@@ -174,10 +163,10 @@ wss.on('connection', ws => {
         if(state.budget.moves <= 0) return note('No moves left this turn.');
         if(state.moved.includes(pc.id)) return note('That piece already moved this turn.');
         if(!moveOptions(state,pc).some(([r,c]) => r===m.r && c===m.c)) return note('Illegal move.');
-        hist.push(clone());
+        hist.push(clone(state));
         pc.r = m.r; pc.c = m.c;
         state.moved.push(pc.id); state.budget.moves--;
-        if(!checkWin(state)) maybeAutoEnd();
+        checkWin(state);
         pubState();
         break;
       }
@@ -186,11 +175,11 @@ wss.on('connection', ws => {
         if(!pc || pc.owner !== p || pc.removed) return note('Bad piece.');
         if(!state.budget.attack) return note('Attack already used this turn.');
         if(!attackOptions(state,pc).some(([r,c]) => r===m.r && c===m.c)) return note('Illegal attack.');
-        hist.push(clone());
+        hist.push(clone(state));
         pieceAt(state, m.r, m.c).removed = true;
         pc.r = m.r; pc.c = m.c;
         state.budget.attack = false;
-        if(!checkWin(state)) maybeAutoEnd();
+        checkWin(state);
         pubState();
         break;
       }
@@ -198,7 +187,7 @@ wss.on('connection', ws => {
         const pc = state.pieces.find(x => x.id === m.id);
         if(!pc || pc.owner !== p || pc.removed) return note('Bad piece.');
         if(!state.budget.rotate) return note('Rotation already used this turn.');
-        hist.push(clone());
+        hist.push(clone(state));
         pc.facing = ((m.dir % 4) + 4) % 4;
         state.budget.rotate = false;
         pubState();
