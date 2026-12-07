@@ -1,0 +1,7 @@
+{
+  "name": "shield-offense",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.19.0", "ws": "^8.17.0" }
+}
