@@ -102,7 +102,7 @@ function checkWin(s){
   return false;
 }
 function hasAttack(p){
-  return s.pieces.some(x => !x.removed && x.owner===p && attackOptions(s,x).length);
+  return state.pieces.some(x => !x.removed && x.owner===p && attackOptions(state,x).length);
 }
 function endTurn(){
   if(state.over) return;
