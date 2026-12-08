@@ -50,19 +50,21 @@ class RoomManager {
   }
 
   // Returns { room, seatIndex } or null
-  join(code, userId, displayName) {
+  join(code, userId, displayName, asPlayer = true) {
     const room = this.rooms.get(code);
     if (!room) return null;
     // Already seated? (reconnection)
     for (let i = 0; i < 2; i++) {
       if (room.seats[i].userId === userId) return { room, seatIndex: i };
     }
-    // Free seat?
-    for (let i = 0; i < 2; i++) {
-      if (!room.seats[i].userId) {
-        room.seats[i] = { userId, displayName, connected: true };
-        this.userRooms.set(userId, code);
-        return { room, seatIndex: i };
+    // Free seat, but only if they actually want to play
+    if (asPlayer) {
+      for (let i = 0; i < 2; i++) {
+        if (!room.seats[i].userId) {
+          room.seats[i] = { userId, displayName, connected: true };
+          this.userRooms.set(userId, code);
+          return { room, seatIndex: i };
+        }
       }
     }
     // Spectator

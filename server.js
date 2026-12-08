@@ -147,18 +147,12 @@ function handleWsConnection(ws, req) {
     if (m.t === 'joinRoom') {
       const code = m.code;
       const asPlayer = m.asPlayer !== false;
-      const result = rooms.join(code, c.userId, c.displayName);
+      const result = rooms.join(code, c.userId, c.displayName, asPlayer);
       if (!result) return pub(ws, { t: 'msg', text: 'Room not found.' });
       const { room, seatIndex } = result;
-      if (asPlayer && seatIndex >= 0) {
-        c.roomCode = room.code;
-        c.seatIndex = seatIndex;
-        c.isPlayer = true;
-      } else {
-        c.roomCode = room.code;
-        c.seatIndex = -1;
-        c.isPlayer = false;
-      }
+      c.roomCode = room.code;
+      c.seatIndex = seatIndex;
+      c.isPlayer = seatIndex >= 0;
       rooms.connect(room.code, c.userId);
       pub(ws, { t: 'you', player: c.isPlayer ? c.seatIndex : null, roomCode: room.code, roomName: room.name });
       pubRoomState(room.code);

@@ -557,10 +557,16 @@ function render(){
 
   const pl = document.getElementById('playerList');
   pl.innerHTML='';
+  const SEAT_CHAT_COLORS = ['#64b5f6', '#e0e0e0'];   // same as chat: Black player, White player
   for(let i=0;i<2;i++){
     const row=document.createElement('div'); row.className='playerRow';
     const dot=document.createElement('span'); dot.className='dotOnline '+(playerMeta[i]&&playerMeta[i].userId?(playerMeta[i].connected?'on':'off'):'off');
     const name=document.createElement('span'); name.textContent=playerMeta[i]&&playerMeta[i].displayName?playerMeta[i].displayName:'Waiting…';
+    if(playerMeta[i] && playerMeta[i].userId){
+      name.style.color = SEAT_CHAT_COLORS[i];
+    } else {
+      name.style.color = '#777';                      // dim the empty-seat placeholder
+    }
     row.appendChild(dot); row.appendChild(name);
     pl.appendChild(row);
   }
