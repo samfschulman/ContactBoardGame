@@ -25,14 +25,14 @@ app.use(session({
   },
 }));
 
+// ---------- Auth middleware for everything else ----------
+app.use(authMiddleware());
+
 // ---------- Auth routes ----------
 app.get('/auth/login',  loginHandler);
 app.get('/auth/callback', callbackHandler);
 app.get('/auth/logout', logoutHandler);
 app.get('/auth/me',     meHandler);
-
-// ---------- Auth middleware for everything else ----------
-app.use(authMiddleware());
 
 // ---------- Static files ----------
 app.use(express.static(path.join(__dirname, 'public')));
