@@ -14,8 +14,8 @@
   button.pulse{animation:btnPulse 1s ease-in-out infinite}
   @keyframes btnPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,193,7,0)}50%{transform:scale(1.08);box-shadow:0 0 0 6px rgba(255,193,7,.35)}}
 
-  /* ---- Login bar ---- */
-  #loginBar{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px}
+  /* ---- Login bar (upper right corner) ---- */
+  #loginBar{position:fixed;top:10px;right:10px;z-index:100;display:flex;align-items:center;gap:10px;font-size:13px;background:rgba(34,34,34,0.88);padding:6px 14px;border-radius:6px;border:1px solid #3a3a3a}
   #loginBar .userName{color:#90caf9;font-weight:600}
   #loginBar a{color:#1e88e5;text-decoration:none;cursor:pointer}
 
@@ -173,7 +173,7 @@ let rotateMode=false, wasMyTurn=false, lastActivity=Date.now();
 let inRoom=false, myRoomCode=null, myRoomName=null;
 let playerMeta = [{displayName:null,connected:false},{displayName:null,connected:false}];
 let chatMessages = [], chatLoaded = false;
-let loggedIn = false, myDisplayName = null;
+let loggedIn = false, myDisplayName = null, myUserId = null;
 
 // ---------- Auth check ----------
 async function checkAuth() {
@@ -183,11 +183,13 @@ async function checkAuth() {
     if (user && user.id) {
       loggedIn = true;
       myDisplayName = user.displayName;
+      myUserId = user.id;
       return user;
     }
   } catch(e) {}
   loggedIn = false;
   myDisplayName = null;
+  myUserId = null;
   return null;
 }
 
@@ -254,7 +256,10 @@ function connect(){
       case 'msg': flash(m.text); break;
       case 'lobby': renderLobby(m.rooms); break;
       case 'chat':
-        if(m.message) addChatMessage(m.message);
+        if(m.message) {
+          addChatMessage(m.message);
+          if (m.message.userId !== myUserId) chatBell();
+        }
         break;
       case 'playerDisconnected':
         break;
@@ -293,6 +298,12 @@ function buildChatMessageEl(msg) {
   const author = document.createElement('span');
   author.className = 'chatAuthor';
   author.textContent = msg.displayName;
+  // Color by in-game seat: Black = blue, White = light gray, spectator = default
+  if (playerMeta[0] && playerMeta[0].userId === msg.userId) {
+    author.style.color = '#64b5f6';   // Black player
+  } else if (playerMeta[1] && playerMeta[1].userId === msg.userId) {
+    author.style.color = '#e0e0e0';   // White player
+  }
   const time = document.createElement('span');
   time.className = 'chatTime';
   const d = new Date(msg.timestamp);
@@ -411,6 +422,21 @@ function ding(){
     o.connect(g).connect(ctx.destination);
     o.start(now+off); o.stop(now+off+0.7);
   });
+}
+function chatBell() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.value = 1400;
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(0.08, now + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+  o.connect(g).connect(ctx.destination);
+  o.start(now);
+  o.stop(now + 0.15);
 }
 let turnFlashTimer=null;
 function turnFlash(){
