@@ -12,14 +12,15 @@ class Room {
     this.code = code;
     this.name = name;
     this.ownerUserId = hostUserId;
+    this.settings = null;      // room options (time control, etc.)
     this.chatHistory = [];     // last 50 messages, shared across new games
-    this.state = null;        // set by caller (game.freshState())
+    this.state = null;         // set by caller (game.freshState())
     this.hist = [];
     this.seats = [
       { userId: hostUserId, displayName: hostDisplayName, connected: false },
       { userId: null, displayName: null, connected: false },
     ];
-    this.spectators = [];     // [{ userId, displayName }]
+    this.spectators = [];      // [{ userId, displayName }]
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
   }
@@ -27,8 +28,8 @@ class Room {
 
 class RoomManager {
   constructor() {
-    this.rooms = new Map();   // code -> Room
-    this.userRooms = new Map(); // userId -> room code (for reconnection lookup)
+    this.rooms = new Map();      // code -> Room
+    this.userRooms = new Map();  // userId -> room code (for reconnection lookup)
   }
 
   // Returns { room, seat } or null if code taken
@@ -131,6 +132,7 @@ class RoomManager {
         spectatorCount: room.spectators.length,
         over: room.state ? room.state.over : false,
         turn: room.state ? room.state.turn : null,
+        settings: room.settings || null,
       });
     }
     return out;

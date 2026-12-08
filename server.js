@@ -1,13 +1,13 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
 const { EventEmitter } = require('events');
 const session = require('express-session');
 const { WebSocketServer } = require('ws');
 const G = require('./game');
 const { RoomManager } = require('./rooms');
 const { initAuth, authMiddleware, loginHandler, callbackHandler, logoutHandler, meHandler } = require('./auth');
-const fs = require('fs');
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -49,7 +49,7 @@ const sessionMiddleware = session({
 });
 app.use(sessionMiddleware);
 
-// ---------- Auth middleware for everything else ----------
+// ---------- Auth middleware ----------
 app.use(authMiddleware());
 
 // ---------- Auth routes ----------
@@ -62,7 +62,64 @@ app.get('/auth/me',     meHandler);
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (req, res) => res.send('ok'));
 
-// ---------- WebSocket: upgrade with cookie support ----------
+// ---------- Chess clock ----------
+function parseSettings(raw) {
+  const s = (raw && typeof raw === 'object') ? raw : {};
+  const tc = (s.timeControl && typeof s.timeControl === 'object') ? s.timeControl : {};
+  const minutes = Math.min(180, Math.max(1, parseInt(tc.minutes, 10) || 10));
+  const increment = Math.min(30, Math.max(0, parseInt(tc.increment, 10) || 0));
+  return { timeControl: { enabled: !!tc.enabled, minutes, increment } };
+}
+function clockConfig(room) {
+  return (room.settings && room.settings.timeControl && room.settings.timeControl.enabled)
+    ? room.settings.timeControl : null;
+}
+function initClocks(room) {
+  const cfg = clockConfig(room);
+  if (!cfg) { room.clocks = null; return; }
+  const ms = cfg.minutes * 60000;
+  room.clocks = { times: [ms, ms], runningFor: null, asOf: Date.now() };
+}
+// Clock may only run when: game is live, clock enabled, both players seated AND connected.
+// Otherwise it pauses (null). Returns whose clock should be running.
+function clockShouldRun(room) {
+  if (!room.clocks || !room.state || room.state.over) return null;
+  for (let i = 0; i < 2; i++) {
+    const s = room.seats[i];
+    if (!s.userId || !s.connected) return null;
+  }
+  return room.state.turn;
+}
+// Bank elapsed time into the running clock, then resume/pause per current conditions.
+// Called before every broadcast so snapshots are always fresh.
+function resyncClock(room) {
+  if (!room.clocks) return;
+  const now = Date.now();
+  if (room.clocks.runningFor !== null) {
+    const i = room.clocks.runningFor;
+    room.clocks.times[i] = Math.max(0, room.clocks.times[i] - (now - room.clocks.asOf));
+  }
+  room.clocks.runningFor = clockShouldRun(room);
+  room.clocks.asOf = now;
+}
+// Flag fall check, once per second across all rooms.
+setInterval(() => {
+  for (const room of rooms.rooms.values()) {
+    if (!room.clocks || !room.state || room.state.over) continue;
+    const runner = room.clocks.runningFor;
+    if (runner === null) continue;
+    const remaining = room.clocks.times[runner] - (Date.now() - room.clocks.asOf);
+    if (remaining <= 0) {
+      room.clocks.times[runner] = 0;
+      room.state.winner = 1 - runner;
+      room.state.over = true;
+      pubRoom(room.code, { t: 'gameResult', winner: room.state.winner, byTime: true });
+      pubRoomState(room.code);
+    }
+  }
+}, 1000);
+
+// ---------- WebSocket ----------
 wss.on('connection', (ws, req) => {
   handleWsConnection(ws, req);
 });
@@ -88,14 +145,12 @@ httpServer.on('upgrade', (req, socket, head) => {
   });
 });
 
-// ---------- WebSocket message handling ----------
 function handleWsConnection(ws, req) {
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
 
     // ---------- HELLO / AUTH CHECK ----------
     if (m.t === 'hello') {
-      // Check if user is authenticated via session cookie
       const user = getSessionUser(ws, req);
       if (!user) {
         return pub(ws, { t: 'authRequired' });
@@ -131,9 +186,11 @@ function handleWsConnection(ws, req) {
 
     if (m.t === 'createRoom') {
       const name = (m.name || '').trim() || c.displayName + "'s Game";
-      const state = G.freshState(loadSetup())
+      const state = G.freshState(loadSetup());
       const room = rooms.create(name, c.userId, c.displayName, state);
       if (!room) return pub(ws, { t: 'msg', text: 'Could not create room.' });
+      room.settings = parseSettings(m.settings);
+      initClocks(room);
       c.roomCode = room.code;
       c.seatIndex = 0;
       c.isPlayer = true;
@@ -226,14 +283,15 @@ function handleWsConnection(ws, req) {
       if (!c.roomCode) return;
       const room = rooms.get(c.roomCode);
       if (!room) return;
-      room.state = G.freshState(loadSetup())
+      room.state = G.freshState(loadSetup());
       room.hist = [];
+      initClocks(room);
       pubRoomState(c.roomCode);
       pubLobby();
       return;
     }
 
-    // ---------- CHAT ----------
+    // ---------- CHAT (available to players AND spectators) ----------
     if (m.t === 'chat') {
       if (!c.roomCode) return;
       const room = rooms.get(c.roomCode);
@@ -252,7 +310,7 @@ function handleWsConnection(ws, req) {
       return;
     }
 
-    // ---------- GAME MESSAGES ----------
+    // ---------- GAME MESSAGES (players only) ----------
     if (!c.roomCode || !c.isPlayer) return;
     const room = rooms.get(c.roomCode);
     if (!room || !room.state) return;
@@ -328,7 +386,16 @@ function handleWsConnection(ws, req) {
         pubRoomState(c.roomCode);
         break;
       }
-      case 'endTurn': G.endTurn(state); room.hist = []; pubRoomState(c.roomCode); break;
+      case 'endTurn': {
+        const cfg = clockConfig(room);
+        if (cfg && room.clocks && cfg.increment > 0) {
+          room.clocks.times[state.turn] += cfg.increment * 1000;   // finisher's clock
+        }
+        G.endTurn(state);
+        room.hist = [];
+        pubRoomState(c.roomCode);
+        break;
+      }
     }
   });
 
@@ -353,6 +420,7 @@ function pubRoom(code, msg) {
 function pubRoomState(code) {
   const room = rooms.get(code);
   if (!room || !room.state) return;
+  resyncClock(room);
   const players = room.seats.map(s => ({
     displayName: s.displayName, connected: s.connected, userId: s.userId,
   }));
@@ -368,6 +436,8 @@ function pubRoomState(code) {
       roomCode: room.code,
       roomName: room.name,
       ownerUserId: room.ownerUserId,
+      clocks: room.clocks,
+      timeControl: clockConfig(room),
       chatHistory: room.chatHistory,
     }),
   });
@@ -412,24 +482,6 @@ function cleanupConn(ws) {
 }
 
 function getSessionUser(ws, req) {
-  // During WebSocket upgrade, we need to extract the session user from the cookie.
-  // The session middleware populates req.session during HTTP requests.
-  // For the upgrade event, we manually look up the session.
-
-  // Approach: the session middleware is attached to the Express app.
-  // During the 'upgrade' event, req is the raw Node.js IncomingMessage,
-  // but Express patches it with session support.
-  // We can check if req.session exists (Express session middleware runs on upgrade too
-  // if we set it up before the upgrade handler).
-
-  // Actually, Express session middleware DOES run on the upgrade request
-  // because we registered it with app.use() before the upgrade handler.
-  // The upgrade event fires on the httpServer, and the req object
-  // passed to it is the same one Express processes.
-
-  // But to be safe, let's also store the user on the ws object during
-  // the upgrade handler.
-
   if (req.session && req.session.user) {
     return req.session.user;
   }
@@ -439,6 +491,7 @@ function getSessionUser(ws, req) {
 // ---------- Start ----------
 async function start() {
   await initAuth();
+  loadSetup();
   httpServer.listen(PORT, () => console.log('listening on ' + PORT));
 }
 start().catch(err => { console.error('Startup failed:', err); process.exit(1); });

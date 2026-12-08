@@ -22,8 +22,6 @@
   /* ---- Lobby ---- */
   #lobby{width:100%;max-width:600px}
   #lobby h2{font-size:16px;margin:12px 0 6px}
-  #createForm{display:flex;gap:8px;margin-bottom:12px}
-  #createForm input{flex:1;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:14px}
   #roomList{display:flex;flex-direction:column;gap:8px}
   .roomCard{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between}
   .roomCard .info{flex:1}
@@ -34,6 +32,26 @@
   .btnJoin{background:#43a047}
   .btnSpectate{background:#7e57c2}
   .btnDisabled{background:#555!important;cursor:default!important}
+
+  /* ---- Create-room modal ---- */
+  #createModal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:300}
+  #createBox{background:#222;padding:20px 24px;border-radius:10px;width:340px}
+  #createBox .modalTitle{font-weight:600;font-size:16px;margin-bottom:8px}
+  #createBox label{display:block;font-size:13px;color:#ccc;margin:10px 0 4px}
+  #createBox input[type=text],#createBox input[type=number]{width:100%;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:14px}
+  #createBox .checkRow{display:flex;align-items:center;gap:8px;margin:14px 0 4px}
+  #createBox .checkRow input{width:auto}
+  #clockOptions{display:flex;gap:10px}
+  #clockOptions label{flex:1}
+  .modalActions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+  /* ---- Chess clock ---- */
+  #clockBar{display:flex;gap:10px;justify-content:center;margin-bottom:8px}
+  .clockChip{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:8px;padding:6px 14px;display:flex;align-items:center;gap:12px;min-width:170px;justify-content:space-between}
+  .clockChip .clockName{font-size:13px;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:90px}
+  .clockChip .clockTime{font-variant-numeric:tabular-nums;font-size:18px;font-weight:600;color:#eee}
+  .clockChip.running{border-color:#1e88e5;background:#173151}
+  .clockChip.low .clockTime{color:#e53935}
 
   /* ---- Game ---- */
   #game{display:none;flex-direction:column;align-items:center;width:100%}
@@ -49,10 +67,12 @@
   .chip.white{background:#fff;color:#111}
   .chip.win{background:#2e7d32;color:#fff}
   .playerRow{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#ccc}
-  #spectatorSection{margin-top:10px;padding-top:8px;border-top:1px solid #3a3a3a}
-  #spectatorHeader{margin-bottom:4px}
   .playerRow .dotOnline{width:8px;height:8px;border-radius:50%}
   .dotOnline.on{background:#43a047}.dotOnline.off{background:#e53935}
+  #spectatorSection{margin-top:10px;padding-top:8px;border-top:1px solid #3a3a3a}
+  #spectatorHeader{margin-bottom:4px}
+  #panelActions{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #3a3a3a}
+  #panelActions button{width:100%}
   .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .brow:last-child{margin-bottom:0}
   .blab{font-size:13px;color:#ccc}
@@ -88,7 +108,8 @@
   #chatInput:focus{outline:none;border-color:#1e88e5}
   #chatSend{padding:6px 12px;font-size:13px}
 
-  #controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;justify-content:center}
+  #gameCenter{display:flex;flex-direction:column}
+  #controls{display:flex;gap:10px;align-items:center;margin-top:12px;align-self:stretch;justify-content:space-between}
   #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:200}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center}
   #turnBanner{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e88e5;color:#fff;padding:10px 22px;border-radius:8px;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:50}
@@ -105,10 +126,7 @@
 
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
-  <div id="createForm">
-    <input id="roomNameInput" type="text" placeholder="Room name…" maxlength="40">
-    <button id="createBtn">Create Room</button>
-  </div>
+  <button id="createBtn">Create Room</button>
   <h2>Open Rooms</h2>
   <div id="roomList"></div>
 </div>
@@ -121,13 +139,22 @@
     <button id="leaveBtn" style="background:#e53935">Leave Room</button>
   </div>
   <div id="statusGame"></div>
-  <div id="main">
+  <div id="clockBar" class="hidden">
+    <div class="clockChip" id="clockTop"><span class="clockName"></span><span class="clockTime"></span></div>
+    <div class="clockChip" id="clockBottom"><span class="clockName"></span><span class="clockTime"></span></div>
+  </div>
+  <div id="gameCenter">
+    <div id="main">
     <div id="leftPanel">
       <div id="turnChip">—</div>
       <div id="playerList"></div>
       <div id="spectatorSection" class="hidden">
         <div id="spectatorHeader" class="blab"></div>
         <div id="spectatorList"></div>
+      </div>
+      <div id="panelActions">
+        <button id="concede" disabled style="background:#e53935">Concede</button>
+        <button id="newGame">New Game</button>
       </div>
       <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
       <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
@@ -146,11 +173,25 @@
   <div id="controls">
     <button id="undo" disabled>Undo</button>
     <button id="endTurn" disabled>End Turn</button>
-    <button id="concede" disabled style="background:#e53935">Concede</button>
-    <button id="newGame">New Game</button>
   </div>
-</div>
+  </div><!-- /gameCenter -->
+</div><!-- /game -->
 
+<div id="turnBanner" class="hidden">Your turn</div>
+<div id="createModal" class="hidden"><div id="createBox">
+  <div class="modalTitle">Create Room</div>
+  <label>Room name</label>
+  <input id="roomNameInput" type="text" maxlength="40" placeholder="Room name…">
+  <label class="checkRow"><input id="clockEnabled" type="checkbox"> Chess clock</label>
+  <div id="clockOptions" style="display:none">
+    <label>Minutes per side<input id="clockMinutes" type="number" min="1" max="180" value="10"></label>
+    <label>Increment (sec)<input id="clockIncrement" type="number" min="0" max="30" value="0"></label>
+  </div>
+  <div class="modalActions">
+    <button id="createCancel">Cancel</button>
+    <button id="createConfirm">Create</button>
+  </div>
+</div></div>
 <div id="overlay" class="hidden"><div id="overlayBox">
   <div id="overlayText"></div>
   <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
@@ -182,7 +223,7 @@ let rotateMode=false, wasMyTurn=false, lastActivity=Date.now();
 let inRoom=false, myRoomCode=null, myRoomName=null;
 let playerMeta = [{displayName:null,connected:false},{displayName:null,connected:false}];
 let spectatorList = [];
-let chatMessages = [], chatLoaded = false;
+let clocks = null, clockRecvPerf = 0, timeControl = null, resultInfo = null;
 let loggedIn = false, myDisplayName = null, myUserId = null;
 
 // ---------- Auth check ----------
@@ -235,6 +276,10 @@ function connect(){
         state=m.state; options=null; rotateMode=false;
         if(m.state.players) playerMeta = m.state.players;
         if(m.state.spectators) spectatorList = m.state.spectators;
+        clocks = m.state.clocks || null;
+        timeControl = m.state.timeControl || null;
+        clockRecvPerf = performance.now();
+        if(!m.state.over) resultInfo = null;
         if(m.state.chatHistory && !chatLoaded) {
           chatMessages = m.state.chatHistory;
           renderChatHistory();
@@ -256,7 +301,6 @@ function connect(){
           document.getElementById('chatMessages').innerHTML = '';
           enterGameView();
         } else if(!inRoom){
-          // not in a room: either just left one, or first connect with no seat
           chatMessages = [];
           chatLoaded = false;
           enterLobbyView();
@@ -275,6 +319,7 @@ function connect(){
       case 'playerDisconnected':
         break;
       case 'gameResult':
+        resultInfo = m;
         break;
     }
   };
@@ -303,13 +348,13 @@ function enterGameView(){
 }
 
 // ---------- Chat ----------
+let chatMessages = [], chatLoaded = false;
 function buildChatMessageEl(msg) {
   const div = document.createElement('div');
   div.className = 'chatMsg';
   const author = document.createElement('span');
   author.className = 'chatAuthor';
   author.textContent = msg.displayName;
-  // Color by in-game seat: Black = blue, White = light gray, spectator = default
   if (playerMeta[0] && playerMeta[0].userId === msg.userId) {
     author.style.color = '#64b5f6';   // Black player
   } else if (playerMeta[1] && playerMeta[1].userId === msg.userId) {
@@ -378,7 +423,9 @@ function renderLobby(rooms){
     metaEl.className='roomMeta';
     const playerNames = room.players.filter(p=>p.displayName).map(p=>p.displayName).join(' vs ') || 'Waiting…';
     const statusText = room.over ? 'Game over' : (room.players.filter(p=>p.displayName).length < 2 ? 'Waiting for player' : 'In progress');
-    metaEl.textContent = room.code + ' · ' + playerNames + ' · ' + statusText + (room.spectatorCount ? ' · ' + room.spectatorCount + ' spectating' : '');
+    const tc = room.settings && room.settings.timeControl && room.settings.timeControl.enabled;
+    const tcText = tc ? room.settings.timeControl.minutes + '+' + room.settings.timeControl.increment : 'no clock';
+    metaEl.textContent = room.code + ' · ' + playerNames + ' · ' + statusText + ' · ' + tcText + (room.spectatorCount ? ' · ' + room.spectatorCount + ' spectating' : '');
     info.appendChild(nameEl);
     info.appendChild(metaEl);
     const actions = document.createElement('div');
@@ -403,9 +450,27 @@ function renderLobby(rooms){
 
 document.getElementById('createBtn').addEventListener('click',()=>{
   if(!loggedIn){ window.location.href='/auth/login'; return; }
+  document.getElementById('createModal').classList.remove('hidden');
+  document.getElementById('roomNameInput').focus();
+});
+document.getElementById('createCancel').addEventListener('click',()=>{
+  document.getElementById('createModal').classList.add('hidden');
+});
+document.getElementById('clockEnabled').addEventListener('change', (e) => {
+  document.getElementById('clockOptions').style.display = e.target.checked ? 'flex' : 'none';
+});
+function confirmCreate() {
   const name = document.getElementById('roomNameInput').value.trim();
-  send({t:'createRoom', name});
-  document.getElementById('roomNameInput').value='';
+  const enabled = document.getElementById('clockEnabled').checked;
+  const minutes = parseInt(document.getElementById('clockMinutes').value, 10) || 10;
+  const increment = parseInt(document.getElementById('clockIncrement').value, 10) || 0;
+  send({ t: 'createRoom', name, settings: { timeControl: { enabled, minutes, increment } } });
+  document.getElementById('createModal').classList.add('hidden');
+  document.getElementById('roomNameInput').value = '';
+}
+document.getElementById('createConfirm').addEventListener('click', confirmCreate);
+document.getElementById('roomNameInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); confirmCreate(); }
 });
 
 // ---------- Game helpers ----------
@@ -413,6 +478,7 @@ const isHome = r => r<2 || r>8;
 const isObj  = (r,c) => OBJECTIVES.some(([a,b])=>a===r&&b===c);
 const pieceAt = (r,c) => state ? state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c) : null;
 const myTurn = () => state && state.turn===you && !state.over;
+const winText = () => (state.winner===0?'Black':'White') + ' wins' + (resultInfo && resultInfo.byTime ? ' on time' : '') + '!';
 
 // ---------- Audio ----------
 let audioCtx=null;
@@ -474,6 +540,40 @@ function setDots(id,type,total,on,gray){
   }
 }
 
+// ---------- Chess clock (client) ----------
+function clockRemaining(seat) {
+  if (!clocks) return null;
+  let t = clocks.times[seat];
+  if (clocks.runningFor === seat) t -= (performance.now() - clockRecvPerf);
+  return Math.max(0, t);
+}
+function formatClock(ms) {
+  if (ms >= 60000) {
+    const m = Math.floor(ms / 60000);
+    const s = Math.floor((ms % 60000) / 1000);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  return (ms / 1000).toFixed(1);
+}
+function renderClocks() {
+  const bar = document.getElementById('clockBar');
+  if (!clocks || !timeControl || !timeControl.enabled) { bar.classList.add('hidden'); return; }
+  bar.classList.remove('hidden');
+  const topSeat = FLIP() ? 1 : 0;
+  const bottomSeat = FLIP() ? 0 : 1;
+  const pairs = [[document.getElementById('clockTop'), topSeat],
+                 [document.getElementById('clockBottom'), bottomSeat]];
+  for (const [chip, seat] of pairs) {
+    const nameEl = chip.querySelector('.clockName');
+    const timeEl = chip.querySelector('.clockTime');
+    nameEl.textContent = (playerMeta[seat] && playerMeta[seat].displayName) ? playerMeta[seat].displayName : 'Waiting…';
+    const ms = clockRemaining(seat);
+    timeEl.textContent = formatClock(ms);
+    chip.classList.toggle('running', clocks.runningFor === seat && !state.over);
+    chip.classList.toggle('low', ms !== null && ms < 30000);
+  }
+}
+
 // ---------- Render ----------
 function render(){
   if(!state || !inRoom) return;
@@ -520,7 +620,7 @@ function render(){
   }
 
   const st=document.getElementById('statusGame'); st.style.color='#eee';
-  if(state.over){ st.textContent=(state.winner===0?'Black':'White')+' wins!'; st.style.color='#ffd54f'; }
+  if(state.over){ st.textContent=winText(); st.style.color='#ffd54f'; }
   else if(you===null) st.textContent='Spectating.';
   else if(!playerMeta[1-you] || !playerMeta[1-you].userId) st.textContent='Waiting for opponent to join…';
   else if(myTurn()){
@@ -544,13 +644,15 @@ function render(){
 
   document.getElementById('closeBtn').classList.toggle('hidden', !(oppDisconnected && !state.over));
   document.getElementById('controls').classList.toggle('hidden', you === null);
+  document.getElementById('panelActions').classList.toggle('hidden', you === null);
   document.getElementById('overlayNew').classList.toggle('hidden', you === null);
   document.getElementById('overlayLeave').classList.remove('hidden');
   const isOwner = state.ownerUserId !== undefined && myUserId !== null && state.ownerUserId === myUserId;
   document.getElementById('overlayClose').classList.toggle('hidden', !isOwner);
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
-  if(state.over) document.getElementById('overlayText').textContent=(state.winner===0?'Black':'White')+' wins!';
+  if(state.over) document.getElementById('overlayText').textContent=winText();
 
+  // Left panel: turn chip + player list + spectator list + action dots
   const chip=document.getElementById('turnChip');
   if(state.over){ chip.textContent=(state.winner===0?'Black':'White')+' wins'; chip.className='chip win'; }
   else { const t=state.turn; chip.textContent=(t===0?'Black':'White')+' to move'; chip.className='chip '+(t===0?'black':'white'); }
@@ -565,12 +667,12 @@ function render(){
     if(playerMeta[i] && playerMeta[i].userId){
       name.style.color = SEAT_CHAT_COLORS[i];
     } else {
-      name.style.color = '#777';                      // dim the empty-seat placeholder
+      name.style.color = '#777';
     }
     row.appendChild(dot); row.appendChild(name);
     pl.appendChild(row);
   }
-  // Spectator list
+
   const specSection = document.getElementById('spectatorSection');
   const specHeader = document.getElementById('spectatorHeader');
   const specList = document.getElementById('spectatorList');
@@ -598,6 +700,7 @@ function render(){
   setDots('dot-moves','m',2, onM, !mine);
   setDots('dot-rotate','r',1, onR, !mine);
   setDots('dot-attack','a',1, onA, !mine);
+  renderClocks();
 }
 
 function onCell(r,c){
@@ -627,11 +730,11 @@ document.getElementById('undo').addEventListener('click',()=>{ bump(); send({t:'
 document.getElementById('endTurn').addEventListener('click',()=>{ bump(); send({t:'endTurn'}); });
 document.getElementById('concede').addEventListener('click',()=>{ bump(); if(confirm('Concede this game? You will lose.')) send({t:'concede'}); });
 document.getElementById('closeBtn').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });
-document.getElementById('leaveBtn').addEventListener('click',()=>{ bump(); if(confirm('Leave this room? You will forfeit if you are a player in an active game.')) send({t:'leaveRoom'}); });
+document.getElementById('leaveBtn').addEventListener('click',()=>{ bump(); send({t:'leaveRoom'}); });
 document.getElementById('newGame').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
-document.getElementById('overlayNew').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?'))
+document.getElementById('overlayNew').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
 document.getElementById('overlayLeave').addEventListener('click',()=>{ bump(); send({t:'leaveRoom'}); });
-document.getElementById('overlayClose').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });send({t:'newGame'}); });
+document.getElementById('overlayClose').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });
 document.getElementById('chatSend').addEventListener('click', sendChat);
 document.getElementById('chatInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
@@ -649,6 +752,8 @@ setInterval(()=>{
   const pulse = myTurn() && !el.disabled && (Date.now()-lastActivity > 60000);
   el.classList.toggle('pulse', !!pulse);
 }, 1000);
+
+setInterval(() => { if (inRoom && clocks) renderClocks(); }, 250);
 
 window.addEventListener('pointerdown', ensureAudio);
 
