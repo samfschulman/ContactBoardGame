@@ -71,7 +71,7 @@
   .dotOnline.on{background:#43a047}.dotOnline.off{background:#e53935}
   #spectatorSection{margin-top:10px;padding-top:8px;border-top:1px solid #3a3a3a}
   #spectatorHeader{margin-bottom:4px}
-  #panelActions{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #3a3a3a}
+  #panelActions{display:flex;flex-direction:column;gap:8px}
   #panelActions button{width:100%}
   .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .brow:last-child{margin-bottom:0}
@@ -108,8 +108,9 @@
   #chatInput:focus{outline:none;border-color:#1e88e5}
   #chatSend{padding:6px 12px;font-size:13px}
 
-  #gameCenter{display:flex;flex-direction:column}
-  #controls{display:flex;gap:10px;align-items:center;margin-top:12px;align-self:stretch;justify-content:space-between}
+  #leftColumn{display:flex;flex-direction:column;gap:12px;width:168px}
+  #boardWrap{display:flex;flex-direction:column}
+  #controls{display:flex;justify-content:space-between;margin-top:12px}
   #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:200}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center}
   #turnBanner{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e88e5;color:#fff;padding:10px 22px;border-radius:8px;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:50}
@@ -143,24 +144,31 @@
     <div class="clockChip" id="clockTop"><span class="clockName"></span><span class="clockTime"></span></div>
     <div class="clockChip" id="clockBottom"><span class="clockName"></span><span class="clockTime"></span></div>
   </div>
-  <div id="gameCenter">
-    <div id="main">
-    <div id="leftPanel">
-      <div id="turnChip">—</div>
-      <div id="playerList"></div>
-      <div id="spectatorSection" class="hidden">
-        <div id="spectatorHeader" class="blab"></div>
-        <div id="spectatorList"></div>
+  <div id="main">
+    <div id="leftColumn">
+      <div id="leftPanel">
+        <div id="turnChip">—</div>
+        <div id="playerList"></div>
+        <div id="spectatorSection" class="hidden">
+          <div id="spectatorHeader" class="blab"></div>
+          <div id="spectatorList"></div>
+        </div>
+        <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
+        <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
+        <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
       </div>
       <div id="panelActions">
         <button id="concede" disabled style="background:#e53935">Concede</button>
         <button id="newGame">New Game</button>
       </div>
-      <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
-      <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
-      <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
     </div>
-    <div id="board"></div>
+    <div id="boardWrap">
+      <div id="board"></div>
+      <div id="controls">
+        <button id="undo" disabled>Undo</button>
+        <button id="endTurn" disabled>End Turn</button>
+      </div>
+    </div>
     <div id="rightPanel">
       <div id="chatHeader">Chat</div>
       <div id="chatMessages"></div>
@@ -170,11 +178,7 @@
       </div>
     </div>
   </div>
-  <div id="controls">
-    <button id="undo" disabled>Undo</button>
-    <button id="endTurn" disabled>End Turn</button>
-  </div>
-  </div><!-- /gameCenter -->
+</div><!-- /game -->
 </div><!-- /game -->
 
 <div id="turnBanner" class="hidden">Your turn</div>
