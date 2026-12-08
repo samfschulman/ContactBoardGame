@@ -362,10 +362,14 @@ function pubRoomState(code) {
   const players = room.seats.map(s => ({
     displayName: s.displayName, connected: s.connected, userId: s.userId,
   }));
+  const spectators = room.spectators.map(s => ({
+    displayName: s.displayName, userId: s.userId,
+  }));
   pubRoom(code, {
     t: 'state',
     state: Object.assign({}, room.state, {
       players,
+      spectators,
       canUndo: room.hist.length > 0,
       roomCode: room.code,
       roomName: room.name,

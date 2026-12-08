@@ -49,6 +49,8 @@
   .chip.white{background:#fff;color:#111}
   .chip.win{background:#2e7d32;color:#fff}
   .playerRow{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#ccc}
+  #spectatorSection{margin-top:10px;padding-top:8px;border-top:1px solid #3a3a3a}
+  #spectatorHeader{margin-bottom:4px}
   .playerRow .dotOnline{width:8px;height:8px;border-radius:50%}
   .dotOnline.on{background:#43a047}.dotOnline.off{background:#e53935}
   .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -78,7 +80,7 @@
   #chatHeader{padding:8px 12px;font-weight:600;font-size:13px;border-bottom:1px solid #3a3a3a;color:#aaa}
   #chatMessages{flex:1;overflow-y:auto;padding:8px}
   .chatMsg{margin-bottom:6px;font-size:13px;line-height:1.4;word-wrap:break-word}
-  .chatMsg .chatAuthor{font-weight:600;color:#90caf9}
+  .chatMsg .chatAuthor{font-weight:600;color:#ffb74d}
   .chatMsg .chatTime{color:#666;font-size:11px;margin-left:4px}
   .chatMsg .chatText{color:#ddd}
   #chatInputWrap{display:flex;gap:6px;padding:8px;border-top:1px solid #3a3a3a}
@@ -123,6 +125,10 @@
     <div id="leftPanel">
       <div id="turnChip">—</div>
       <div id="playerList"></div>
+      <div id="spectatorSection" class="hidden">
+        <div id="spectatorHeader" class="blab"></div>
+        <div id="spectatorList"></div>
+      </div>
       <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
       <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
       <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
@@ -172,6 +178,7 @@ let you=null, state=null, options=null, ws=null;
 let rotateMode=false, wasMyTurn=false, lastActivity=Date.now();
 let inRoom=false, myRoomCode=null, myRoomName=null;
 let playerMeta = [{displayName:null,connected:false},{displayName:null,connected:false}];
+let spectatorList = [];
 let chatMessages = [], chatLoaded = false;
 let loggedIn = false, myDisplayName = null, myUserId = null;
 
@@ -224,6 +231,7 @@ function connect(){
       case 'state':
         state=m.state; options=null; rotateMode=false;
         if(m.state.players) playerMeta = m.state.players;
+        if(m.state.spectators) spectatorList = m.state.spectators;
         if(m.state.chatHistory && !chatLoaded) {
           chatMessages = m.state.chatHistory;
           renderChatHistory();
@@ -543,6 +551,25 @@ function render(){
     const name=document.createElement('span'); name.textContent=playerMeta[i]&&playerMeta[i].displayName?playerMeta[i].displayName:'Waiting…';
     row.appendChild(dot); row.appendChild(name);
     pl.appendChild(row);
+  }
+  // Spectator list
+  const specSection = document.getElementById('spectatorSection');
+  const specHeader = document.getElementById('spectatorHeader');
+  const specList = document.getElementById('spectatorList');
+  if (spectatorList.length > 0) {
+    specSection.classList.remove('hidden');
+    specHeader.textContent = 'Spectators (' + spectatorList.length + ')';
+    specList.innerHTML = '';
+    for (const s of spectatorList) {
+      const row = document.createElement('div');
+      row.style.fontSize = '12px';
+      row.style.color = '#999';
+      row.style.marginBottom = '2px';
+      row.textContent = s.displayName;
+      specList.appendChild(row);
+    }
+  } else {
+    specSection.classList.add('hidden');
   }
 
   const mine = myTurn();
