@@ -178,7 +178,7 @@ let loggedIn = false, myDisplayName = null;
 // ---------- Auth check ----------
 async function checkAuth() {
   try {
-    const res = await fetch('/auth/me');
+    const res = await fetch('/auth/me', { credentials: 'same-origin' });
     const user = await res.json();
     if (user && user.id) {
       loggedIn = true;

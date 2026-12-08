@@ -69,7 +69,7 @@ function logoutHandler(req, res) {
 
 // GET /auth/me — return current user (for client polling)
 function meHandler(req, res) {
-  res.json(req.user || null);
+  res.json((req.session && req.session.user) || null);
 }
 
 module.exports = { initAuth, authMiddleware, loginHandler, callbackHandler, logoutHandler, meHandler };
