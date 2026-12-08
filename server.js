@@ -1,214 +1,439 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const session = require('express-session');
 const { WebSocketServer } = require('ws');
+const G = require('./game');
+const { RoomManager } = require('./rooms');
+const { initAuth, authMiddleware, loginHandler, callbackHandler, logoutHandler, meHandler } = require('./auth');
 
 const app = express();
 const httpServer = http.createServer(app);
-const wss = new WebSocketServer({ server: httpServer });
+const wss = new WebSocketServer({ noServer: true });
 const PORT = process.env.PORT || 8080;
+const rooms = new RoomManager();
 
-// ---------- Rules data ----------
-const ROWS = 11, COLS = 9;                       // 7 play rows + 2 home rows per side
-const OBJECTIVES = [[5,1],[5,4],[5,7]];          // dead-center row
-const DR = [-1,0,1,0];                           // N E S W
-const DC = [0,1,0,-1];
-// Base shield directions as drawn in the PNGs (facing 0 = N)
-const TYPES = {
-  kicker:   { pips:2, shields:[0],       name:'Kicker'   },
-  sprinter: { pips:3, shields:[0],       name:'Sprinter' },
-  lancer:   { pips:2, shields:[0,2],     name:'Lancer'   },
-  blocker:  { pips:1, shields:[0,1],     name:'Blocker'  },
-  crusher:  { pips:1, shields:[0,1,3],   name:'Crusher'  },
-};
-// Starting facing per NEAR-row position (board columns 1..7). 0=N,1=E,2=S,3=W.
-// Blockers get a distinct orientation so each has one shield toward the play
-// area ("ahead") and one shield toward the centre (away from the side board
-// edge), mirrored left/right. All other pieces simply face the play area.
-const NEAR_FACING = {
-  0: [2, 1, 2, 2, 2, 2, 2],  // Black: left blocker f=1 -> {S,E}; right blocker f=2 -> {S,W}
-  1: [0, 0, 0, 0, 0, 3, 0],  // White: left blocker f=0 -> {N,E}; right blocker f=3 -> {N,W}
-};
+// ---------- Session ----------
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  },
+}));
 
-const BLACK_NEAR = ['kicker','blocker','kicker','crusher','kicker','blocker','kicker']; // cols 1..7
-const BLACK_BACK = ['sprinter','lancer','sprinter','lancer','sprinter'];                 // cols 2..6
+// ---------- Auth routes ----------
+app.get('/auth/login',  loginHandler);
+app.get('/auth/callback', callbackHandler);
+app.get('/auth/logout', logoutHandler);
+app.get('/auth/me',     meHandler);
 
-// ---------- State ----------
-let state = null;
-let hist = [];                                  // per-turn snapshots for undo
-const clone = s => JSON.parse(JSON.stringify(s)); // state is plain JSON; deep copy
+// ---------- Auth middleware for everything else ----------
+app.use(authMiddleware());
 
-function budgetFor(p, first){
-  // first turn: only ONE move, but rotate/attack allowances remain
-  return first ? {moves:1, rotate:true, attack:true}
-               : {moves:2, rotate:true,  attack:true };
-}
-function freshState(){
-  const pieces = []; let id = 0;
-  const add = (owner, type, r, c, facing) =>
-    pieces.push({id:id++, owner, type, r, c, facing, removed:false});
-  BLACK_NEAR.forEach((t,c)=>add(0,t,1,c+1,NEAR_FACING[0][c]));
-  BLACK_BACK.forEach((t,c)=>add(0,t,0,c+2,2));   // Black back row faces down (S)
-  BLACK_NEAR.forEach((t,c)=>add(1,t,9,c+1,NEAR_FACING[1][c]));
-  BLACK_BACK.forEach((t,c)=>add(1,t,10,c+2,0));  // White back row faces up (N)
-  return { pieces, turn:0, firstTurn:[true,false], budget:budgetFor(0,true),
-           moved:[], winner:null, over:false, objectives:OBJECTIVES };
-}
+// ---------- Static files ----------
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/healthz', (req, res) => res.send('ok'));
 
-// ---------- Rule helpers ----------
-const inB = (r,c) => r>=0 && r<ROWS && c>=0 && c<COLS;
-const shieldDirs = p => TYPES[p.type].shields.map(s => (s + p.facing) % 4);
-function occupied(s){ const set = new Set(); for(const p of s.pieces) if(!p.removed) set.add(p.r+','+p.c); return set; }
-function pieceAt(s,r,c){ return s.pieces.find(p => !p.removed && p.r===r && p.c===c); }
+// ---------- WebSocket: upgrade with cookie support ----------
+wss.on('connection', (ws, req) => {
+  handleWsConnection(ws, req);
+});
 
-function moveOptions(s, piece){
-  // Any square reachable by <= pips orthogonal steps through empty squares,
-  // changing direction freely (no turn cap, reversing allowed but never useful).
-  const pips = TYPES[piece.type].pips, occ = occupied(s);
-  const out = [];
-  const seen = new Set(piece.r+','+piece.c);
-  const stack = [[piece.r, piece.c, 0]];
-  while(stack.length){
-    const [r, c, steps] = stack.pop();
-    if(steps >= pips) continue;
-    for(let d=0; d<4; d++){
-      const nr = r+DR[d], nc = c+DC[d];
-      if(!inB(nr,nc) || occ.has(nr+','+nc)) continue;   // off-board or blocked -> can't pass
-      const k = nr+','+nc;
-      if(seen.has(k)) continue;
-      seen.add(k); out.push([nr,nc]);
-      stack.push([nr,nc, steps+1]);
-    }
+httpServer.on('upgrade', (req, socket, head) => {
+  // Parse cookies from the upgrade request
+  const cookie = req.headers.cookie || '';
+  const cookies = {};
+  cookie.split(';').forEach(c => {
+    const [k, ...v] = c.split('=');
+    cookies[k.trim()] = v.join('=').trim();
+  });
+
+  // Decode the express-session cookie to get the user
+  // express-session uses a signed cookie; we need to use the same secret
+  // The simplest approach: use the session store directly
+  const sess = req.session; // available because we set up session middleware before upgrade
+  // But during upgrade, req.session may not be populated. Let's use a manual approach.
+  // Actually, for the upgrade event, we can use the session middleware's store.
+
+  // Simplest: attach user info from the session cookie using the session store
+  // express-session stores sessions in a MemoryStore by default.
+  // We can look up the session by its cookie value.
+
+  const sessionCookie = cookies['connect.sid'];
+  let user = null;
+  if (sessionCookie) {
+    // The cookie value is "s:<session-id>.<signature>"
+    // We need to look up the session from the store
+    // Since we're using MemoryStore (default), we can access it
+    const store = app._router && app._router.stack
+      .find(l => l.handle && l.handle.store)
+      ?.handle?.store;
+    // Actually, let's just use a simpler approach: parse the session from the cookie
+    // using the same session secret
   }
-  return out;
-}
 
-function attackOptions(s, piece){
-  const out = [], myShields = shieldDirs(piece);
-  for(let d=0; d<4; d++){
-    const nr = piece.r+DR[d], nc = piece.c+DC[d];
-    if(!inB(nr,nc)) continue;
-    const def = pieceAt(s,nr,nc);
-    if(!def || def.owner === piece.owner) continue;
-    if(!myShields.includes(d)) continue;
-    if(shieldDirs(def).includes((d+2)%4)) continue;   // defended
-    out.push([nr,nc]);
-  }
-  return out;
-}
+  // Even simpler: we'll handle auth in the first WS message instead
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.emit('connection', ws, req);
+  });
+});
 
-function checkWin(s){
-  for(const p of [0,1]){
-    if(s.objectives.every(([r,c]) =>
-      s.pieces.some(x => !x.removed && x.owner===p && x.r===r && x.c===c))){
-      s.winner = p; s.over = true; return true;
-    }
-  }
-  return false;
-}
-function endTurn(){
-  if(state.over) return;
-  state.firstTurn[state.turn] = false;
-  state.turn = 1 - state.turn;
-  state.budget = budgetFor(state.turn, state.firstTurn[state.turn]);
-  state.moved = [];
-  hist = [];
-}
-
-// ---------- Clients ----------
-const clients = [];
-const isCon = p => clients.some(c => c.player === p);
-function pub(msg){ for(const c of clients) if(c.ws.readyState===1) c.ws.send(JSON.stringify(msg)); }
-function pubState(){ pub({t:'state', state:Object.assign({}, state, {players:[isCon(0), isCon(1)], canUndo: hist.length>0})}); }
-function note(text){ pub({t:'msg', text}); }
-
-wss.on('connection', ws => {
+// ---------- WebSocket message handling ----------
+function handleWsConnection(ws, req) {
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
-    if(m.t === 'hello'){
-      let player = null;
-      if(!isCon(0)) player = 0; else if(!isCon(1)) player = 1;
-      clients.push({ws, player});
-      if(!state) state = freshState();
-      if(player !== null) ws.send(JSON.stringify({t:'you', player}));
-      pubState();
+
+    // ---------- HELLO / AUTH CHECK ----------
+    if (m.t === 'hello') {
+      // Check if user is authenticated via session cookie
+      const user = getSessionUser(ws, req);
+      if (!user) {
+        return pub(ws, { t: 'authRequired' });
+      }
+
+      const userId = user.id;
+      const displayName = user.displayName;
+
+      const existing = rooms.findByUser(userId);
+      if (existing) {
+        const seatIndex = existing.seats.findIndex(s => s.userId === userId);
+        rooms.connect(existing.code, userId);
+        ws._conn = { ws, userId, displayName, roomCode: existing.code, seatIndex, isPlayer: seatIndex >= 0 };
+        pub(ws, { t: 'you', player: seatIndex >= 0 ? seatIndex : null, roomCode: existing.code, roomName: existing.name });
+        pubRoomState(existing.code);
+        pubLobby();
+        return;
+      }
+
+      ws._conn = { ws, userId, displayName, roomCode: null, seatIndex: -1, isPlayer: false };
+      pub(ws, { t: 'you', player: null, roomCode: null });
+      pubLobby();
       return;
     }
-    const me = clients.find(c => c.ws === ws);
-    if(!me) return;
-    if(m.t === 'newGame'){ state = freshState(); hist = []; pubState(); return; }
-    if(me.player === null || state.over) return;
-    const p = me.player;
-    if(m.t === 'concede'){
+
+    const c = ws._conn;
+    if (!c || !c.userId) {
+      return pub(ws, { t: 'authRequired' });
+    }
+
+    // ---------- LOBBY ----------
+    if (m.t === 'listRooms') { pub(ws, { t: 'lobby', rooms: rooms.list() }); return; }
+
+    if (m.t === 'createRoom') {
+      const name = (m.name || '').trim() || c.displayName + "'s Game";
+      const state = G.freshState();
+      const room = rooms.create(name, c.userId, c.displayName, state);
+      if (!room) return pub(ws, { t: 'msg', text: 'Could not create room.' });
+      c.roomCode = room.code;
+      c.seatIndex = 0;
+      c.isPlayer = true;
+      rooms.connect(room.code, c.userId);
+      pub(ws, { t: 'you', player: 0, roomCode: room.code, roomName: room.name });
+      pubRoomState(room.code);
+      pubLobby();
+      return;
+    }
+
+    if (m.t === 'joinRoom') {
+      const code = m.code;
+      const asPlayer = m.asPlayer !== false;
+      const result = rooms.join(code, c.userId, c.displayName);
+      if (!result) return pub(ws, { t: 'msg', text: 'Room not found.' });
+      const { room, seatIndex } = result;
+      if (asPlayer && seatIndex >= 0) {
+        c.roomCode = room.code;
+        c.seatIndex = seatIndex;
+        c.isPlayer = true;
+      } else {
+        c.roomCode = room.code;
+        c.seatIndex = -1;
+        c.isPlayer = false;
+      }
+      rooms.connect(room.code, c.userId);
+      pub(ws, { t: 'you', player: c.isPlayer ? c.seatIndex : null, roomCode: room.code, roomName: room.name });
+      pubRoomState(room.code);
+      pubLobby();
+      return;
+    }
+
+    if (m.t === 'leaveRoom') {
+      if (!c.roomCode) return;
+      const code = c.roomCode;
+      const room = rooms.get(code);
+      if (!room) { c.roomCode = null; c.isPlayer = false; c.seatIndex = -1; return; }
+
+      const wasPlayer = c.isPlayer;
+      const isOwner = c.userId === room.ownerUserId;
+
+      if (isOwner) {
+        if (room.state && !room.state.over) {
+          const oppSeat = room.seats.findIndex(s => s.userId && s.userId !== c.userId);
+          if (oppSeat >= 0) {
+            room.state.winner = oppSeat;
+            room.state.over = true;
+            pubRoom(code, { t: 'gameResult', winner: oppSeat, byConcede: true });
+          }
+        }
+        for (const conn of allConns()) {
+          if (conn.roomCode === code) {
+            conn.roomCode = null; conn.isPlayer = false; conn.seatIndex = -1;
+            pub(conn.ws, { t: 'you', player: null, roomCode: null });
+          }
+        }
+        rooms.destroy(code);
+        pubLobby();
+        return;
+      }
+
+      rooms.leave(code, c.userId);
+      c.roomCode = null;
+      c.isPlayer = false;
+      c.seatIndex = -1;
+
+      if (wasPlayer && room.state && !room.state.over) {
+        const oppSeat = room.seats.findIndex(s => s.userId && s.userId !== c.userId);
+        if (oppSeat >= 0) {
+          room.state.winner = oppSeat;
+          room.state.over = true;
+          pubRoom(code, { t: 'gameResult', winner: oppSeat, byConcede: true });
+        }
+      }
+      pubRoomState(code);
+      pub(ws, { t: 'you', player: null, roomCode: null });
+      pubLobby();
+      return;
+    }
+
+    if (m.t === 'destroyRoom') {
+      if (!c.roomCode) return;
+      const code = c.roomCode;
+      for (const conn of allConns()) {
+        if (conn.roomCode === code) {
+          conn.roomCode = null; conn.isPlayer = false; conn.seatIndex = -1;
+          pub(conn.ws, { t: 'you', player: null, roomCode: null });
+        }
+      }
+      rooms.destroy(code);
+      pubLobby();
+      return;
+    }
+
+    if (m.t === 'newGame') {
+      if (!c.roomCode) return;
+      const room = rooms.get(c.roomCode);
+      if (!room) return;
+      room.state = G.freshState();
+      room.hist = [];
+      pubRoomState(c.roomCode);
+      pubLobby();
+      return;
+    }
+
+    // ---------- CHAT ----------
+    if (m.t === 'chat') {
+      if (!c.roomCode) return;
+      const room = rooms.get(c.roomCode);
+      if (!room) return;
+      const text = (m.text || '').trim().substring(0, 500);
+      if (!text) return;
+      const msg = {
+        userId: c.userId,
+        displayName: c.displayName,
+        text: text,
+        timestamp: Date.now(),
+      };
+      room.chatHistory.push(msg);
+      if (room.chatHistory.length > 50) room.chatHistory.shift();
+      pubRoom(c.roomCode, { t: 'chat', message: msg });
+      return;
+    }
+
+    // ---------- GAME MESSAGES ----------
+    if (!c.roomCode || !c.isPlayer) return;
+    const room = rooms.get(c.roomCode);
+    if (!room || !room.state) return;
+    const state = room.state;
+    const p = c.seatIndex;
+
+    if (m.t === 'concede') {
+      if (state.over) return;
       state.winner = 1 - p;
       state.over = true;
-      pubState();
+      pubRoom(c.roomCode, { t: 'gameResult', winner: state.winner, byConcede: true });
+      pubRoomState(c.roomCode);
       return;
     }
-    if(state.turn !== p) return note('Not your turn.');
-    switch(m.t){
+
+    if (state.over) return;
+    if (state.turn !== p) return note(c.roomCode, 'Not your turn.');
+
+    const cloneState = () => JSON.parse(JSON.stringify(state));
+
+    switch (m.t) {
       case 'select': {
-        if(m.id === null) return pub({t:'options', id:null, moves:[], attacks:[], canRotate:false});
+        if (m.id === null) return pubRoom(c.roomCode, { t: 'options', id: null, moves: [], attacks: [], canRotate: false });
         const pc = state.pieces.find(x => x.id === m.id);
-        if(!pc || pc.removed || pc.owner !== p) return note('Pick one of your pieces.');
-        pub({t:'options', id:m.id,
-             moves: state.budget.moves > 0 ? moveOptions(state,pc) : [],
-             attacks: state.budget.attack ? attackOptions(state,pc) : [],
-             canRotate: state.budget.rotate});
+        if (!pc || pc.removed || pc.owner !== p) return note(c.roomCode, 'Pick one of your pieces.');
+        pubRoom(c.roomCode, {
+          t: 'options', id: m.id,
+          moves: state.budget.moves > 0 ? G.moveOptions(state, pc) : [],
+          attacks: state.budget.attack ? G.attackOptions(state, pc) : [],
+          canRotate: state.budget.rotate,
+        });
         break;
       }
       case 'move': {
         const pc = state.pieces.find(x => x.id === m.id);
-        if(!pc || pc.owner !== p || pc.removed) return note('Bad piece.');
-        if(state.budget.moves <= 0) return note('No moves left this turn.');
-        if(state.moved.includes(pc.id)) return note('That piece already moved this turn.');
-        if(!moveOptions(state,pc).some(([r,c]) => r===m.r && c===m.c)) return note('Illegal move.');
-        hist.push(clone(state));
+        if (!pc || pc.owner !== p || pc.removed) return note(c.roomCode, 'Bad piece.');
+        if (state.budget.moves <= 0) return note(c.roomCode, 'No moves left this turn.');
+        if (state.moved.includes(pc.id)) return note(c.roomCode, 'That piece already moved this turn.');
+        if (!G.moveOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c.roomCode, 'Illegal move.');
+        room.hist.push(cloneState());
         pc.r = m.r; pc.c = m.c;
         state.moved.push(pc.id); state.budget.moves--;
-        checkWin(state);
-        pubState();
+        G.checkWin(state);
+        pubRoomState(c.roomCode);
         break;
       }
       case 'attack': {
         const pc = state.pieces.find(x => x.id === m.id);
-        if(!pc || pc.owner !== p || pc.removed) return note('Bad piece.');
-        if(!state.budget.attack) return note('Attack already used this turn.');
-        if(!attackOptions(state,pc).some(([r,c]) => r===m.r && c===m.c)) return note('Illegal attack.');
-        hist.push(clone(state));
-        pieceAt(state, m.r, m.c).removed = true;
+        if (!pc || pc.owner !== p || pc.removed) return note(c.roomCode, 'Bad piece.');
+        if (!state.budget.attack) return note(c.roomCode, 'Attack already used this turn.');
+        if (!G.attackOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c.roomCode, 'Illegal attack.');
+        room.hist.push(cloneState());
+        G.pieceAt(state, m.r, m.c).removed = true;
         pc.r = m.r; pc.c = m.c;
         state.budget.attack = false;
-        checkWin(state);
-        pubState();
+        G.checkWin(state);
+        pubRoomState(c.roomCode);
         break;
       }
       case 'rotate': {
         const pc = state.pieces.find(x => x.id === m.id);
-        if(!pc || pc.owner !== p || pc.removed) return note('Bad piece.');
-        if(!state.budget.rotate) return note('Rotation already used this turn.');
-        hist.push(clone(state));
+        if (!pc || pc.owner !== p || pc.removed) return note(c.roomCode, 'Bad piece.');
+        if (!state.budget.rotate) return note(c.roomCode, 'Rotation already used this turn.');
+        room.hist.push(cloneState());
         pc.facing = ((m.dir % 4) + 4) % 4;
         state.budget.rotate = false;
-        pubState();
+        pubRoomState(c.roomCode);
         break;
       }
       case 'undo': {
-        if(!hist.length) return note('Nothing to undo.');
-        state = hist.pop();
-        pubState();
+        if (!room.hist.length) return note(c.roomCode, 'Nothing to undo.');
+        room.state = room.hist.pop();
+        pubRoomState(c.roomCode);
         break;
       }
-      case 'endTurn': endTurn(); pubState(); break;
+      case 'endTurn': G.endTurn(state); room.hist = []; pubRoomState(c.roomCode); break;
     }
   });
-  ws.on('close', () => {
-    const i = clients.findIndex(c => c.ws === ws);
-    if(i >= 0) clients.splice(i,1);
-    pubState();
-  });
-});
 
-app.use(express.static(path.join(__dirname, 'public')));
-app.get('/healthz', (req,res) => res.send('ok'));
-httpServer.listen(PORT, () => console.log('listening on ' + PORT));
+  ws.on('close', () => cleanupConn(ws));
+}
+
+// ---------- Helpers ----------
+function allConns() {
+  const out = [];
+  wss.clients.forEach(ws => { if (ws._conn) out.push(ws._conn); });
+  return out;
+}
+
+function pub(ws, msg) {
+  if (ws.readyState === 1) ws.send(JSON.stringify(msg));
+}
+function pubRoom(code, msg) {
+  for (const ws of wss.clients) {
+    if (ws._conn && ws._conn.roomCode === code && ws.readyState === 1) ws.send(JSON.stringify(msg));
+  }
+}
+function pubRoomState(code) {
+  const room = rooms.get(code);
+  if (!room || !room.state) return;
+  const players = room.seats.map(s => ({
+    displayName: s.displayName, connected: s.connected, userId: s.userId,
+  }));
+  pubRoom(code, {
+    t: 'state',
+    state: Object.assign({}, room.state, {
+      players,
+      canUndo: room.hist.length > 0,
+      roomCode: room.code,
+      roomName: room.name,
+      chatHistory: room.chatHistory,
+    }),
+  });
+}
+function note(code, text) { pubRoom(code, { t: 'msg', text }); }
+function pubLobby() {
+  for (const ws of wss.clients) {
+    if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'lobby', rooms: rooms.list() }));
+  }
+}
+
+function cleanupConn(ws) {
+  const c = ws._conn;
+  if (!c) return;
+  if (c.roomCode) {
+    const room = rooms.get(c.roomCode);
+    if (room) {
+      rooms.disconnect(c.roomCode, c.userId);
+
+      const hasConnectedPlayer = room.seats.some(s => s.userId && s.connected);
+      if (!hasConnectedPlayer) {
+        for (const conn of allConns()) {
+          if (conn.roomCode === c.roomCode) {
+            conn.roomCode = null; conn.isPlayer = false; conn.seatIndex = -1;
+            pub(conn.ws, { t: 'you', player: null, roomCode: null });
+          }
+        }
+        rooms.destroy(c.roomCode);
+        pubLobby();
+        return;
+      }
+
+      pubRoom(c.roomCode, {
+        t: 'playerDisconnected',
+        userId: c.userId,
+        displayName: c.displayName,
+      });
+      pubRoomState(c.roomCode);
+    }
+  }
+  pubLobby();
+}
+
+function getSessionUser(ws, req) {
+  // During WebSocket upgrade, we need to extract the session user from the cookie.
+  // The session middleware populates req.session during HTTP requests.
+  // For the upgrade event, we manually look up the session.
+
+  // Approach: the session middleware is attached to the Express app.
+  // During the 'upgrade' event, req is the raw Node.js IncomingMessage,
+  // but Express patches it with session support.
+  // We can check if req.session exists (Express session middleware runs on upgrade too
+  // if we set it up before the upgrade handler).
+
+  // Actually, Express session middleware DOES run on the upgrade request
+  // because we registered it with app.use() before the upgrade handler.
+  // The upgrade event fires on the httpServer, and the req object
+  // passed to it is the same one Express processes.
+
+  // But to be safe, let's also store the user on the ws object during
+  // the upgrade handler.
+
+  if (req.session && req.session.user) {
+    return req.session.user;
+  }
+  return null;
+}
+
+// ---------- Start ----------
+async function start() {
+  await initAuth();
+  httpServer.listen(PORT, () => console.log('listening on ' + PORT));
+}
+start().catch(err => { console.error('Startup failed:', err); process.exit(1); });

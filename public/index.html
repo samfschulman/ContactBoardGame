@@ -5,10 +5,63 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contact</title>
 <style>
-  body{font-family:system-ui,sans-serif;background:#222;color:#eee;display:flex;flex-direction:column;align-items:center;margin:0;padding:12px}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,sans-serif;background:#222;color:#eee;margin:0;padding:12px;display:flex;flex-direction:column;align-items:center}
   h1{font-size:22px;margin:8px 0}
   #status{margin-bottom:8px;min-height:20px;font-size:14px;text-align:center;max-width:760px}
-  #main{display:flex;gap:18px;align-items:center;justify-content:center;margin-top:4px}
+  button{padding:6px 12px;border-radius:6px;border:0;cursor:pointer;background:#1e88e5;color:#fff;font-size:14px}
+  button:disabled{background:#555;cursor:default}
+  button.pulse{animation:btnPulse 1s ease-in-out infinite}
+  @keyframes btnPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,193,7,0)}50%{transform:scale(1.08);box-shadow:0 0 0 6px rgba(255,193,7,.35)}}
+
+  /* ---- Login bar ---- */
+  #loginBar{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px}
+  #loginBar .userName{color:#90caf9;font-weight:600}
+  #loginBar a{color:#1e88e5;text-decoration:none;cursor:pointer}
+
+  /* ---- Lobby ---- */
+  #lobby{width:100%;max-width:600px}
+  #lobby h2{font-size:16px;margin:12px 0 6px}
+  #createForm{display:flex;gap:8px;margin-bottom:12px}
+  #createForm input{flex:1;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:14px}
+  #roomList{display:flex;flex-direction:column;gap:8px}
+  .roomCard{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between}
+  .roomCard .info{flex:1}
+  .roomCard .roomName{font-weight:600;font-size:15px}
+  .roomCard .roomMeta{font-size:12px;color:#aaa;margin-top:2px}
+  .roomCard .actions{display:flex;gap:6px}
+  .roomCard .actions button{font-size:13px;padding:4px 10px}
+  .btnJoin{background:#43a047}
+  .btnSpectate{background:#7e57c2}
+  .btnDisabled{background:#555!important;cursor:default!important}
+
+  /* ---- Game ---- */
+  #game{display:none;flex-direction:column;align-items:center;width:100%}
+  #gameHeader{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px}
+  #gameHeader .roomLabel{color:#aaa}
+  #gameHeader .roomLabel b{color:#eee}
+  #statusGame{margin-bottom:8px;min-height:20px;font-size:14px;text-align:center;max-width:760px}
+  #main{display:flex;gap:18px;align-items:flex-start;justify-content:center;margin-top:4px}
+
+  #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
+  #turnChip{font-weight:600;padding:8px 10px;border-radius:6px;margin-bottom:14px;text-align:center;font-size:13px}
+  .chip.black{background:#111;color:#fff;border:1px solid #555}
+  .chip.white{background:#fff;color:#111}
+  .chip.win{background:#2e7d32;color:#fff}
+  .playerRow{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#ccc}
+  .playerRow .dotOnline{width:8px;height:8px;border-radius:50%}
+  .dotOnline.on{background:#43a047}.dotOnline.off{background:#e53935}
+  .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .brow:last-child{margin-bottom:0}
+  .blab{font-size:13px;color:#ccc}
+  .dots{display:flex;gap:6px}
+  .dot{width:14px;height:14px;border-radius:50%}
+  .dot.m.on{background:#43a047}.dot.m.off{background:#21381f}
+  .dot.r.on{background:#7e57c2}.dot.r.off{background:#2c2544}
+  .dot.a.on{background:#e53935}.dot.a.off{background:#3a1c1c}
+  .dot.gray.on{background:#9a9a9a}
+  .dot.gray.off{background:#404040}
+
   #board{display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(11,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
   .cell{position:relative;background:#bbb;cursor:pointer}
   .cell.home{background:#f5f5f5}
@@ -20,26 +73,20 @@
   .piece{position:absolute;inset:8%;border:1px solid #888;border-radius:6px;overflow:hidden;z-index:2}
   .piece.sel{outline:4px solid #1e88e5;outline-offset:-2px}
   .piece img{width:100%;height:100%;display:block}
-  #side{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
-  #turnChip{font-weight:600;padding:8px 10px;border-radius:6px;margin-bottom:14px;text-align:center;font-size:13px}
-  .chip.black{background:#111;color:#fff;border:1px solid #555}
-  .chip.white{background:#fff;color:#111}
-  .chip.win{background:#2e7d32;color:#fff}
-  .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-  .brow:last-child{margin-bottom:0}
-  .blab{font-size:13px;color:#ccc}
-  .dots{display:flex;gap:6px}
-  .dot{width:14px;height:14px;border-radius:50%}
-  .dot.m.on{background:#43a047}.dot.m.off{background:#21381f}
-  .dot.r.on{background:#7e57c2}.dot.r.off{background:#2c2544}
-  .dot.a.on{background:#e53935}.dot.a.off{background:#3a1c1c}
-  .dot.gray.on{background:#9a9a9a}
-  .dot.gray.off{background:#404040}
+
+  #rightPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;width:280px;display:flex;flex-direction:column;height:620px;overflow:hidden}
+  #chatHeader{padding:8px 12px;font-weight:600;font-size:13px;border-bottom:1px solid #3a3a3a;color:#aaa}
+  #chatMessages{flex:1;overflow-y:auto;padding:8px}
+  .chatMsg{margin-bottom:6px;font-size:13px;line-height:1.4;word-wrap:break-word}
+  .chatMsg .chatAuthor{font-weight:600;color:#90caf9}
+  .chatMsg .chatTime{color:#666;font-size:11px;margin-left:4px}
+  .chatMsg .chatText{color:#ddd}
+  #chatInputWrap{display:flex;gap:6px;padding:8px;border-top:1px solid #3a3a3a}
+  #chatInput{flex:1;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:13px}
+  #chatInput:focus{outline:none;border-color:#1e88e5}
+  #chatSend{padding:6px 12px;font-size:13px}
+
   #controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;justify-content:center}
-  button{padding:6px 12px;border-radius:6px;border:0;cursor:pointer;background:#1e88e5;color:#fff;font-size:14px;display:inline-block}
-  button:disabled{background:#555;cursor:default}
-  button.pulse{animation:btnPulse 1s ease-in-out infinite}
-  @keyframes btnPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,193,7,0)}50%{transform:scale(1.08);box-shadow:0 0 0 6px rgba(255,193,7,.35)}}
   #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center}
   #turnBanner{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e88e5;color:#fff;padding:10px 22px;border-radius:8px;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:50}
@@ -51,55 +98,168 @@
 </head>
 <body>
 <h1>Contact</h1>
+<div id="loginBar"></div>
 <div id="status">Connecting…</div>
-<div id="main">
-  <div id="board"></div>
-  <div id="side">
-    <div id="turnChip">—</div>
-    <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
-    <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
-    <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
+
+<!-- LOBBY VIEW -->
+<div id="lobby" style="display:none">
+  <div id="createForm">
+    <input id="roomNameInput" type="text" placeholder="Room name…" maxlength="40">
+    <button id="createBtn">Create Room</button>
+  </div>
+  <h2>Open Rooms</h2>
+  <div id="roomList"></div>
+</div>
+
+<!-- GAME VIEW -->
+<div id="game">
+  <div id="gameHeader">
+    <span class="roomLabel">Room: <b id="headerRoomName"></b></span>
+    <button id="closeBtn" class="hidden" style="background:#ff9800">Close Room</button>
+    <button id="leaveBtn" style="background:#e53935">Leave Room</button>
+  </div>
+  <div id="statusGame"></div>
+  <div id="main">
+    <div id="leftPanel">
+      <div id="turnChip">—</div>
+      <div id="playerList"></div>
+      <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
+      <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
+      <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
+    </div>
+    <div id="board"></div>
+    <div id="rightPanel">
+      <div id="chatHeader">Chat</div>
+      <div id="chatMessages"></div>
+      <div id="chatInputWrap">
+        <input id="chatInput" type="text" placeholder="Type a message…" maxlength="500">
+        <button id="chatSend">Send</button>
+      </div>
+    </div>
+  </div>
+  <div id="controls">
+    <button id="undo" disabled>Undo</button>
+    <button id="endTurn" disabled>End Turn</button>
+    <button id="concede" disabled style="background:#e53935">Concede</button>
+    <button id="newGame">New Game</button>
   </div>
 </div>
-<div id="controls">
-  <button id="undo" disabled>Undo</button>
-  <button id="endTurn" disabled>End Turn</button>
-  <button id="concede" disabled style="background:#e53935">Concede</button>
-  <button id="newGame">New Game</button>
-</div>
+
 <div id="turnBanner" class="hidden">Your turn</div>
 <div id="overlay" class="hidden"><div id="overlayBox">
   <div id="overlayText"></div>
   <button id="overlayNew" style="margin-top:12px">New Game</button>
 </div></div>
+
 <script>
+// ---------- Constants ----------
 const OBJECTIVES=[[5,1],[5,4],[5,7]];
 const PIECE_IMG = {
   0: { kicker:'kicker_black.png',   sprinter:'sprinter_black.png', lancer:'lancer_black.png',   blocker:'blocker_black.png',   crusher:'crusher_black.png'   },
   1: { kicker:'kicker_white.png',   sprinter:'sprinter_white.png', lancer:'lancer_white.png',   blocker:'blocker_white.png',   crusher:'crusher_white.png'   },
 };
 
-// ---- view transform: Black sees the board rotated 180° (their seat) ----
+// ---------- View transform ----------
 const FLIP = () => you === 0;
-const toCanon         = (dr, dc) => FLIP() ? [11-1-dr, 9-1-dc] : [dr, dc];
+const toCanon         = (dr, dc) => FLIP() ? [10-dr, 8-dc] : [dr, dc];
 const toDisplayFacing = f        => FLIP() ? (f + 2) % 4 : f;
-// board direction (0=N,1=E,2=S,3=W) from one square to an orthogonally adjacent square, else null
 const adjDir = (pr,pc,r,c) => { const dr=r-pr, dc=c-pc;
   if(dr===-1&&dc===0) return 0; if(dr===0&&dc===1) return 1;
   if(dr===1&&dc===0) return 2;  if(dr===0&&dc===-1) return 3; return null; };
 
+// ---------- State ----------
 let you=null, state=null, options=null, ws=null;
 let rotateMode=false, wasMyTurn=false, lastActivity=Date.now();
+let inRoom=false, myRoomCode=null, myRoomName=null;
+let playerMeta = [{displayName:null,connected:false},{displayName:null,connected:false}];
+let chatMessages = [], chatLoaded = false;
+let loggedIn = false, myDisplayName = null;
+
+// ---------- Auth check ----------
+async function checkAuth() {
+  try {
+    const res = await fetch('/auth/me');
+    const user = await res.json();
+    if (user && user.id) {
+      loggedIn = true;
+      myDisplayName = user.displayName;
+      return user;
+    }
+  } catch(e) {}
+  loggedIn = false;
+  myDisplayName = null;
+  return null;
+}
+
+function renderLoginBar() {
+  const bar = document.getElementById('loginBar');
+  if (loggedIn) {
+    bar.innerHTML = '<span>Logged in as <span class="userName">' + myDisplayName + '</span></span> <a id="logoutLink">Log out</a>';
+    document.getElementById('logoutLink').addEventListener('click', () => { window.location.href = '/auth/logout'; });
+  } else {
+    bar.innerHTML = '<a id="loginLink" style="color:#1e88e5;cursor:pointer;font-weight:600">Log in with SSO</a>';
+    document.getElementById('loginLink').addEventListener('click', () => { window.location.href = '/auth/login'; });
+  }
+}
 
 function connect(){
   ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
-  ws.onopen = () => ws.send(JSON.stringify({t:'hello'}));
+  ws.onopen = () => {
+    if (loggedIn) {
+      ws.send(JSON.stringify({t:'hello'}));
+    }
+  };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if(m.t==='state'){ state=m.state; options=null; rotateMode=false; render(); maybeTurnFlash(); }
-    else if(m.t==='you'){ you=m.player; render(); }
-    else if(m.t==='options'){ options=m; render(); }
-    else if(m.t==='msg'){ flash(m.text); }
+    switch(m.t){
+      case 'authRequired':
+        loggedIn = false;
+        renderLoginBar();
+        document.getElementById('status').textContent = 'Please log in to play.';
+        document.getElementById('lobby').style.display='none';
+        document.getElementById('game').style.display='none';
+        break;
+      case 'state':
+        state=m.state; options=null; rotateMode=false;
+        if(m.state.players) playerMeta = m.state.players;
+        if(m.state.chatHistory && !chatLoaded) {
+          chatMessages = m.state.chatHistory;
+          renderChatHistory();
+          chatLoaded = true;
+        }
+        if(m.state.roomCode && !inRoom) enterGameView();
+        if(inRoom) render();
+        maybeTurnFlash();
+        break;
+      case 'you':
+        you = m.player;
+        myRoomCode = m.roomCode || null;
+        myRoomName = m.roomName || null;
+        const wasInRoom = inRoom;
+        inRoom = !!m.roomCode;
+        if(inRoom && !wasInRoom){
+          chatMessages = [];
+          chatLoaded = false;
+          document.getElementById('chatMessages').innerHTML = '';
+          enterGameView();
+        } else if(!inRoom && wasInRoom){
+          chatMessages = [];
+          chatLoaded = false;
+          enterLobbyView();
+        }
+        render();
+        break;
+      case 'options': options=m; render(); break;
+      case 'msg': flash(m.text); break;
+      case 'lobby': renderLobby(m.rooms); break;
+      case 'chat':
+        if(m.message) addChatMessage(m.message);
+        break;
+      case 'playerDisconnected':
+        break;
+      case 'gameResult':
+        break;
+    }
   };
   ws.onclose = () => setTimeout(connect, 1500);
 }
@@ -108,17 +268,130 @@ function bump(){ lastActivity = Date.now(); }
 
 let flashTimer;
 function flash(t){
-  const s=document.getElementById('status');
+  const s = inRoom ? document.getElementById('statusGame') : document.getElementById('status');
   s.textContent=t; s.style.color='#ff7043';
-  clearTimeout(flashTimer); flashTimer=setTimeout(render,1800);
+  clearTimeout(flashTimer); flashTimer=setTimeout(()=>render(),1800);
 }
 
+// ---------- View switching ----------
+function enterLobbyView(){
+  document.getElementById('lobby').style.display='block';
+  document.getElementById('game').style.display='none';
+  if(loggedIn) document.getElementById('status').textContent='Connected.';
+}
+function enterGameView(){
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('game').style.display='flex';
+  document.getElementById('headerRoomName').textContent = myRoomName || myRoomCode || '';
+}
+
+// ---------- Chat ----------
+function buildChatMessageEl(msg) {
+  const div = document.createElement('div');
+  div.className = 'chatMsg';
+  const author = document.createElement('span');
+  author.className = 'chatAuthor';
+  author.textContent = msg.displayName;
+  const time = document.createElement('span');
+  time.className = 'chatTime';
+  const d = new Date(msg.timestamp);
+  time.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const text = document.createElement('span');
+  text.className = 'chatText';
+  text.textContent = ' ' + msg.text;
+  div.appendChild(author);
+  div.appendChild(time);
+  div.appendChild(text);
+  return div;
+}
+
+function renderChatHistory() {
+  const el = document.getElementById('chatMessages');
+  el.innerHTML = '';
+  for (const msg of chatMessages) {
+    el.appendChild(buildChatMessageEl(msg));
+  }
+  el.scrollTop = el.scrollHeight;
+}
+
+function addChatMessage(msg) {
+  const el = document.getElementById('chatMessages');
+  const wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  chatMessages.push(msg);
+  if (chatMessages.length > 50) {
+    chatMessages.shift();
+    if (el.firstChild) el.removeChild(el.firstChild);
+  }
+  el.appendChild(buildChatMessageEl(msg));
+  if (wasAtBottom) el.scrollTop = el.scrollHeight;
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  send({ t: 'chat', text });
+  input.value = '';
+  bump();
+}
+
+// ---------- Lobby ----------
+function renderLobby(rooms){
+  const list = document.getElementById('roomList');
+  list.innerHTML='';
+  if(!rooms || !rooms.length){
+    list.innerHTML='<div style="color:#888;font-size:13px;padding:8px">No open rooms. Create one!</div>';
+    return;
+  }
+  for(const room of rooms){
+    const card = document.createElement('div');
+    card.className='roomCard';
+    const info = document.createElement('div');
+    info.className='info';
+    const nameEl = document.createElement('div');
+    nameEl.className='roomName';
+    nameEl.textContent = room.name;
+    const metaEl = document.createElement('div');
+    metaEl.className='roomMeta';
+    const playerNames = room.players.filter(p=>p.displayName).map(p=>p.displayName).join(' vs ') || 'Waiting…';
+    const statusText = room.over ? 'Game over' : (room.players.filter(p=>p.displayName).length < 2 ? 'Waiting for player' : 'In progress');
+    metaEl.textContent = room.code + ' · ' + playerNames + ' · ' + statusText + (room.spectatorCount ? ' · ' + room.spectatorCount + ' spectating' : '');
+    info.appendChild(nameEl);
+    info.appendChild(metaEl);
+    const actions = document.createElement('div');
+    actions.className='actions';
+    const canJoin = !room.over && room.players.filter(p=>p.displayName).length < 2;
+    if(canJoin){
+      const joinBtn = document.createElement('button');
+      joinBtn.className='btnJoin'; joinBtn.textContent='Join';
+      joinBtn.addEventListener('click',()=>send({t:'joinRoom',code:room.code,asPlayer:true}));
+      actions.appendChild(joinBtn);
+    }
+    const specBtn = document.createElement('button');
+    specBtn.className = room.over ? 'btnDisabled' : 'btnSpectate';
+    specBtn.textContent='Spectate';
+    if(!room.over) specBtn.addEventListener('click',()=>send({t:'joinRoom',code:room.code,asPlayer:false}));
+    actions.appendChild(specBtn);
+    card.appendChild(info);
+    card.appendChild(actions);
+    list.appendChild(card);
+  }
+}
+
+document.getElementById('createBtn').addEventListener('click',()=>{
+  if(!loggedIn){ window.location.href='/auth/login'; return; }
+  const name = document.getElementById('roomNameInput').value.trim();
+  send({t:'createRoom', name});
+  document.getElementById('roomNameInput').value='';
+});
+
+// ---------- Game helpers ----------
 const isHome = r => r<2 || r>8;
 const isObj  = (r,c) => OBJECTIVES.some(([a,b])=>a===r&&b===c);
 const pieceAt = (r,c) => state ? state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c) : null;
 const myTurn = () => state && state.turn===you && !state.over;
 
-// ---- "your turn" ping (banner + synthesized bell) ----
+// ---------- Audio ----------
 let audioCtx=null;
 function ensureAudio(){
   if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
@@ -141,7 +414,7 @@ function ding(){
 let turnFlashTimer=null;
 function turnFlash(){
   const el=document.getElementById('turnBanner');
-  el.classList.remove('flash'); void el.offsetWidth;     // restart animation
+  el.classList.remove('flash'); void el.offsetWidth;
   el.classList.remove('hidden'); el.classList.add('flash');
   ding();
   clearTimeout(turnFlashTimer);
@@ -149,7 +422,7 @@ function turnFlash(){
 }
 function maybeTurnFlash(){
   const isMine = !!(state && you!==null && state.turn===you && !state.over);
-  if(isMine && !wasMyTurn){ turnFlash(); lastActivity=Date.now(); }  // reset idle clock to start of your turn
+  if(isMine && !wasMyTurn){ turnFlash(); lastActivity=Date.now(); }
   wasMyTurn = isMine;
 }
 
@@ -163,12 +436,13 @@ function setDots(id,type,total,on,gray){
   }
 }
 
+// ---------- Render ----------
 function render(){
-  if(!state) return;
+  if(!state || !inRoom) return;
   const b=document.getElementById('board'); b.innerHTML='';
   const sel = options ? state.pieces.find(x=>x.id===options.id) : null;
   for(let dr=0;dr<11;dr++) for(let dc=0;dc<9;dc++){
-    const [r,c] = toCanon(dr, dc);          // display cell -> canonical board coord
+    const [r,c] = toCanon(dr, dc);
     const cell=document.createElement('div');
     cell.className='cell '+(isHome(r)?'home':'play');
     if(isObj(r,c)) cell.classList.add('obj');
@@ -207,10 +481,10 @@ function render(){
     b.appendChild(cell);
   }
 
-  const st=document.getElementById('status'); st.style.color='#eee';
+  const st=document.getElementById('statusGame'); st.style.color='#eee';
   if(state.over){ st.textContent=(state.winner===0?'Black':'White')+' wins!'; st.style.color='#ffd54f'; }
-  else if(you===null) st.textContent='Connected as spectator.';
-  else if(!state.players[1-you]) st.textContent='Waiting for opponent to join…';
+  else if(you===null) st.textContent='Spectating.';
+  else if(!playerMeta[1-you] || !playerMeta[1-you].userId) st.textContent='Waiting for opponent to join…';
   else if(myTurn()){
     let base='Your turn';
     if(state.firstTurn[state.turn]) base+=' · first turn: one move only';
@@ -222,17 +496,30 @@ function render(){
   document.getElementById('undo').disabled = !(myTurn() && state.canUndo);
   document.getElementById('endTurn').disabled = !myTurn();
   document.getElementById('concede').disabled = !(you !== null && !state.over);
-  document.getElementById('controls').classList.toggle('hidden', you === null);    // hide the whole button bar from spectators
-  document.getElementById('overlayNew').classList.toggle('hidden', you === null);  // hide the overlay's New Game from spectators
+  const oppIdx = you === 0 ? 1 : 0;
+  const oppDisconnected = playerMeta[oppIdx] && playerMeta[oppIdx].userId && !playerMeta[oppIdx].connected;
+  document.getElementById('closeBtn').classList.toggle('hidden', !(you !== null && !state.over && oppDisconnected));
+  document.getElementById('controls').classList.toggle('hidden', you === null);
+  document.getElementById('overlayNew').classList.toggle('hidden', you === null);
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
   if(state.over) document.getElementById('overlayText').textContent=(state.winner===0?'Black':'White')+' wins!';
 
-  // side panel: whose turn + the active player's remaining actions as dots
   const chip=document.getElementById('turnChip');
   if(state.over){ chip.textContent=(state.winner===0?'Black':'White')+' wins'; chip.className='chip win'; }
   else { const t=state.turn; chip.textContent=(t===0?'Black':'White')+' to move'; chip.className='chip '+(t===0?'black':'white'); }
+
+  const pl = document.getElementById('playerList');
+  pl.innerHTML='';
+  for(let i=0;i<2;i++){
+    const row=document.createElement('div'); row.className='playerRow';
+    const dot=document.createElement('span'); dot.className='dotOnline '+(playerMeta[i]&&playerMeta[i].userId?(playerMeta[i].connected?'on':'off'):'off');
+    const name=document.createElement('span'); name.textContent=playerMeta[i]&&playerMeta[i].displayName?playerMeta[i].displayName:'Waiting…';
+    row.appendChild(dot); row.appendChild(name);
+    pl.appendChild(row);
+  }
+
   const mine = myTurn();
-  const bb = (mine || !state.over) ? state.budget : null;   // budget of whoever's turn: you, or the opponent
+  const bb = (mine || !state.over) ? state.budget : null;
   const onM = bb ? Math.max(0,Math.min(2,bb.moves)) : 0;
   const onR = bb ? (bb.rotate?1:0) : 0;
   const onA = bb ? (bb.attack?1:0) : 0;
@@ -247,10 +534,9 @@ function onCell(r,c){
   const p=pieceAt(r,c);
   const sel = options ? state.pieces.find(x=>x.id===options.id) : null;
   const ad = sel ? adjDir(sel.r,sel.c,r,c) : null;
-
   if(rotateMode){
-    if(ad!==null){ send({t:'rotate', id:options.id, dir:ad}); return; }   // confirm rotation
-    rotateMode=false; render(); return;                                  // outside the 4 sides -> cancel
+    if(ad!==null){ send({t:'rotate', id:options.id, dir:ad}); return; }
+    rotateMode=false; render(); return;
   }
   if(options){
     if(options.moves.some(([a,b2])=>a===r&&b2===c)){ send({t:'move',id:options.id,r,c}); return; }
@@ -264,30 +550,44 @@ function onCell(r,c){
   if(options){ options=null; rotateMode=false; render(); }
 }
 
-document.getElementById('undo').addEventListener('click', ()=>{ bump(); send({t:'undo'}); });
-document.getElementById('endTurn').addEventListener('click', ()=>{ bump(); send({t:'endTurn'}); });
-document.getElementById('concede').addEventListener('click', ()=>{ bump(); if(confirm('Concede this game? You will lose.')) send({t:'concede'}); });
-document.getElementById('newGame').addEventListener('click', ()=>{ bump(); if(confirm('Start a new game? The current game will be reset.')) send({t:'newGame'}); });
-document.getElementById('overlayNew').addEventListener('click', ()=>{ bump(); if(confirm('Start a new game?')) send({t:'newGame'}); });
+// ---------- Event listeners ----------
+document.getElementById('undo').addEventListener('click',()=>{ bump(); send({t:'undo'}); });
+document.getElementById('endTurn').addEventListener('click',()=>{ bump(); send({t:'endTurn'}); });
+document.getElementById('concede').addEventListener('click',()=>{ bump(); if(confirm('Concede this game? You will lose.')) send({t:'concede'}); });
+document.getElementById('closeBtn').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });
+document.getElementById('leaveBtn').addEventListener('click',()=>{ bump(); if(confirm('Leave this room? You will forfeit if you are a player in an active game.')) send({t:'leaveRoom'}); });
+document.getElementById('newGame').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
+document.getElementById('overlayNew').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
+document.getElementById('chatSend').addEventListener('click', sendChat);
+document.getElementById('chatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+});
 document.addEventListener('keydown', (e)=>{
-  if(e.key==='Escape'){
+  if(e.key==='Escape' && document.activeElement !== document.getElementById('chatInput')){
     bump();
     if(rotateMode){ rotateMode=false; render(); }
     else if(options){ options=null; render(); }
   }
 });
 
-// pulse End Turn after 60s of inactivity on your turn
 setInterval(()=>{
   const el=document.getElementById('endTurn');
   const pulse = myTurn() && !el.disabled && (Date.now()-lastActivity > 60000);
   el.classList.toggle('pulse', !!pulse);
 }, 1000);
 
-// unlock audio on first interaction (browser autoplay policy)
 window.addEventListener('pointerdown', ensureAudio);
 
-connect();
+// ---------- Init ----------
+(async function init() {
+  await checkAuth();
+  renderLoginBar();
+  if (loggedIn) {
+    connect();
+  } else {
+    document.getElementById('status').textContent = 'Please log in to play.';
+  }
+})();
 </script>
 </body>
 </html>
