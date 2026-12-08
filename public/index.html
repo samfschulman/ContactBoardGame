@@ -89,7 +89,7 @@
   #chatSend{padding:6px 12px;font-size:13px}
 
   #controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;justify-content:center}
-  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:200}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center}
   #turnBanner{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e88e5;color:#fff;padding:10px 22px;border-radius:8px;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:50}
   #turnBanner.hidden{display:none}
@@ -151,10 +151,13 @@
   </div>
 </div>
 
-<div id="turnBanner" class="hidden">Your turn</div>
 <div id="overlay" class="hidden"><div id="overlayBox">
   <div id="overlayText"></div>
-  <button id="overlayNew" style="margin-top:12px">New Game</button>
+  <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <button id="overlayNew">New Game</button>
+    <button id="overlayLeave" style="background:#e53935">Leave Room</button>
+    <button id="overlayClose" class="hidden" style="background:#ff9800">Close Room</button>
+  </div>
 </div></div>
 
 <script>
@@ -536,6 +539,9 @@ function render(){
   document.getElementById('closeBtn').classList.toggle('hidden', !(you !== null && !state.over && oppDisconnected));
   document.getElementById('controls').classList.toggle('hidden', you === null);
   document.getElementById('overlayNew').classList.toggle('hidden', you === null);
+  document.getElementById('overlayLeave').classList.remove('hidden');
+  const isOwner = state.ownerUserId !== undefined && myUserId !== null && state.ownerUserId === myUserId;
+  document.getElementById('overlayClose').classList.toggle('hidden', !isOwner);
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
   if(state.over) document.getElementById('overlayText').textContent=(state.winner===0?'Black':'White')+' wins!';
 
@@ -611,7 +617,9 @@ document.getElementById('concede').addEventListener('click',()=>{ bump(); if(con
 document.getElementById('closeBtn').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });
 document.getElementById('leaveBtn').addEventListener('click',()=>{ bump(); if(confirm('Leave this room? You will forfeit if you are a player in an active game.')) send({t:'leaveRoom'}); });
 document.getElementById('newGame').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
-document.getElementById('overlayNew').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
+document.getElementById('overlayNew').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?'))
+document.getElementById('overlayLeave').addEventListener('click',()=>{ bump(); send({t:'leaveRoom'}); });
+document.getElementById('overlayClose').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });send({t:'newGame'}); });
 document.getElementById('chatSend').addEventListener('click', sendChat);
 document.getElementById('chatInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); sendChat(); }

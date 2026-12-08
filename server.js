@@ -373,6 +373,7 @@ function pubRoomState(code) {
       canUndo: room.hist.length > 0,
       roomCode: room.code,
       roomName: room.name,
+      ownerUserId: room.ownerUserId,
       chatHistory: room.chatHistory,
     }),
   });
