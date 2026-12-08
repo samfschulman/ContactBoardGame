@@ -6,12 +6,34 @@ const { WebSocketServer } = require('ws');
 const G = require('./game');
 const { RoomManager } = require('./rooms');
 const { initAuth, authMiddleware, loginHandler, callbackHandler, logoutHandler, meHandler } = require('./auth');
+const fs = require('fs');
 
 const app = express();
 const httpServer = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true });
 const PORT = process.env.PORT || 8080;
 const rooms = new RoomManager();
+
+// ---------- Setup file (optional custom starting layout) ----------
+const SETUP_FILE = process.env.SETUP_FILE || path.join(__dirname, 'setup.json');
+let setupCache = { mtime: 0, setup: null };
+
+function loadSetup(){
+  let st;
+  try { st = fs.statSync(SETUP_FILE); } catch { return null; }   // no file = built-in default, silently
+  try {
+    if (setupCache.setup && st.mtimeMs === setupCache.mtime) return setupCache.setup;  // hot-reload on change
+    const parsed = JSON.parse(fs.readFileSync(SETUP_FILE, 'utf8'));
+    G.validateSetup(parsed);
+    setupCache = { mtime: st.mtimeMs, setup: parsed };
+    console.log('Using custom setup from ' + SETUP_FILE);
+    return parsed;
+  } catch (err) {
+    console.warn('setup file ignored (' + err.message + '); using built-in default.');
+    setupCache = { mtime: 0, setup: null };
+    return null;
+  }
+}
 
 // ---------- Session ----------
 app.use(session({
@@ -125,7 +147,7 @@ function handleWsConnection(ws, req) {
 
     if (m.t === 'createRoom') {
       const name = (m.name || '').trim() || c.displayName + "'s Game";
-      const state = G.freshState();
+      const state = G.freshState(loadSetup())
       const room = rooms.create(name, c.userId, c.displayName, state);
       if (!room) return pub(ws, { t: 'msg', text: 'Could not create room.' });
       c.roomCode = room.code;
@@ -226,7 +248,7 @@ function handleWsConnection(ws, req) {
       if (!c.roomCode) return;
       const room = rooms.get(c.roomCode);
       if (!room) return;
-      room.state = G.freshState();
+      room.state = G.freshState(loadSetup())
       room.hist = [];
       pubRoomState(c.roomCode);
       pubLobby();

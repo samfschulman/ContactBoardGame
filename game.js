@@ -13,13 +13,68 @@ const TYPES = {
 };
 
 // Starting facing per NEAR-row position (board columns 1..7). 0=N,1=E,2=S,3=W.
-const NEAR_FACING = {
-  0: [2, 1, 2, 2, 2, 2, 2],
-  1: [0, 0, 0, 0, 0, 3, 0],
+// Default starting setup (also the shipped setup.json). Facing 0=N,1=E,2=S,3=W.
+// Blockers carry explicit facings; others would default to facing the play area.
+const DEFAULT_SETUP = {
+  objectives: [[5,1],[5,4],[5,7]],
+  pieces: [
+    { owner:0, type:'kicker',   r:1,  c:1, facing:2 },
+    { owner:0, type:'blocker',  r:1,  c:2, facing:1 },
+    { owner:0, type:'kicker',   r:1,  c:3, facing:2 },
+    { owner:0, type:'crusher',  r:1,  c:4, facing:2 },
+    { owner:0, type:'kicker',   r:1,  c:5, facing:2 },
+    { owner:0, type:'blocker',  r:1,  c:6, facing:2 },
+    { owner:0, type:'kicker',   r:1,  c:7, facing:2 },
+    { owner:0, type:'sprinter', r:0,  c:2, facing:2 },
+    { owner:0, type:'lancer',   r:0,  c:3, facing:2 },
+    { owner:0, type:'sprinter', r:0,  c:4, facing:2 },
+    { owner:0, type:'lancer',   r:0,  c:5, facing:2 },
+    { owner:0, type:'sprinter', r:0,  c:6, facing:2 },
+    { owner:1, type:'kicker',   r:9,  c:1, facing:0 },
+    { owner:1, type:'blocker',  r:9,  c:2, facing:0 },
+    { owner:1, type:'kicker',   r:9,  c:3, facing:0 },
+    { owner:1, type:'crusher',  r:9,  c:4, facing:0 },
+    { owner:1, type:'kicker',   r:9,  c:5, facing:0 },
+    { owner:1, type:'blocker',  r:9,  c:6, facing:3 },
+    { owner:1, type:'kicker',   r:9,  c:7, facing:0 },
+    { owner:1, type:'sprinter', r:10, c:2, facing:0 },
+    { owner:1, type:'lancer',   r:10, c:3, facing:0 },
+    { owner:1, type:'sprinter', r:10, c:4, facing:0 },
+    { owner:1, type:'lancer',   r:10, c:5, facing:0 },
+    { owner:1, type:'sprinter', r:10, c:6, facing:0 },
+  ],
 };
 
-const BLACK_NEAR = ['kicker','blocker','kicker','crusher','kicker','blocker','kicker'];
-const BLACK_BACK = ['sprinter','lancer','sprinter','lancer','sprinter'];
+function validateSetup(s){
+  if(!s || typeof s !== 'object') throw new Error('setup must be an object');
+  if(!Array.isArray(s.pieces) || s.pieces.length === 0) throw new Error('setup.pieces must be a non-empty array');
+  const seen = new Set();
+  s.pieces.forEach((p, i) => {
+    if(!p || typeof p !== 'object') throw new Error('piece #'+i+' must be an object');
+    if(p.owner !== 0 && p.owner !== 1) throw new Error('piece #'+i+': owner must be 0 or 1');
+    if(!TYPES[p.type]) throw new Error('piece #'+i+': unknown type "'+p.type+'"');
+    if(!Number.isInteger(p.r) || p.r < 0 || p.r >= ROWS) throw new Error('piece #'+i+': r out of bounds');
+    if(!Number.isInteger(p.c) || p.c < 0 || p.c >= COLS) throw new Error('piece #'+i+': c out of bounds');
+    const k = p.r+','+p.c;
+    if(seen.has(k)) throw new Error('piece #'+i+': duplicate square '+k);
+    seen.add(k);
+    if(p.facing !== undefined && (!Number.isInteger(p.facing) || p.facing < 0 || p.facing > 3))
+      throw new Error('piece #'+i+': facing must be 0-3');
+  });
+  if(s.objectives !== undefined){
+    if(!Array.isArray(s.objectives) || s.objectives.length === 0) throw new Error('objectives must be a non-empty array of [r,c]');
+    const oSeen = new Set();
+    s.objectives.forEach((o, i) => {
+      if(!Array.isArray(o) || o.length !== 2) throw new Error('objective #'+i+' must be [r,c]');
+      if(!Number.isInteger(o[0]) || o[0] < 0 || o[0] >= ROWS || !Number.isInteger(o[1]) || o[1] < 0 || o[1] >= COLS)
+        throw new Error('objective #'+i+' out of bounds');
+      const k = o[0]+','+o[1];
+      if(oSeen.has(k)) throw new Error('objective #'+i+' duplicate');
+      oSeen.add(k);
+    });
+  }
+  return true;
+}
 
 // ---------- Pure helpers ----------
 const inB = (r,c) => r>=0 && r<ROWS && c>=0 && c<COLS;
@@ -88,16 +143,15 @@ function budgetFor(p, first){
                : {moves:2, rotate:true,  attack:true };
 }
 
-function freshState(){
-  const pieces = []; let id = 0;
-  const add = (owner, type, r, c, facing) =>
-    pieces.push({id:id++, owner, type, r, c, facing, removed:false});
-  BLACK_NEAR.forEach((t,c)=>add(0,t,1,c+1,NEAR_FACING[0][c]));
-  BLACK_BACK.forEach((t,c)=>add(0,t,0,c+2,2));
-  BLACK_NEAR.forEach((t,c)=>add(1,t,9,c+1,NEAR_FACING[1][c]));
-  BLACK_BACK.forEach((t,c)=>add(1,t,10,c+2,0));
+function freshState(setup){
+  const s = setup || DEFAULT_SETUP;
+  const pieces = s.pieces.map((p, i) => ({
+    id: i, owner: p.owner, type: p.type, r: p.r, c: p.c,
+    facing: (p.facing === undefined) ? (p.owner === 0 ? 2 : 0) : p.facing,
+    removed: false,
+  }));
   return { pieces, turn:0, firstTurn:[true,false], budget:budgetFor(0,true),
-           moved:[], winner:null, over:false, objectives:OBJECTIVES };
+           moved:[], winner:null, over:false, objectives: s.objectives || OBJECTIVES };
 }
 
 function endTurn(s){
@@ -113,4 +167,5 @@ module.exports = {
   inB, shieldDirs, occupied, pieceAt,
   moveOptions, attackOptions, checkWin, hasAttack,
   budgetFor, freshState, endTurn,
+  DEFAULT_SETUP, validateSetup,
 };
