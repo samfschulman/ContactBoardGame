@@ -55,10 +55,11 @@
 
   /* ---- Game ---- */
   #game{display:none;flex-direction:column;align-items:center;width:100%}
-  #gameHeader{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px}
-  #gameHeader .roomLabel{color:#aaa}
-  #gameHeader .roomLabel b{color:#eee}
-  #statusGame{margin-bottom:8px;min-height:20px;font-size:14px;text-align:center;max-width:760px}
+  #topBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
+  #topBar .roomLabel{color:#aaa;white-space:nowrap;flex-shrink:0}
+  #topBar .roomLabel b{color:#eee}
+  #topBar .statusText{flex:1;text-align:center;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #topBar .barButtons{display:flex;gap:8px;flex-shrink:0}
   #main{display:flex;gap:18px;align-items:flex-start;justify-content:center;margin-top:4px}
 
   #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
@@ -134,12 +135,14 @@
 
 <!-- GAME VIEW -->
 <div id="game">
-  <div id="gameHeader">
+  <div id="topBar">
     <span class="roomLabel">Room: <b id="headerRoomName"></b></span>
-    <button id="closeBtn" class="hidden" style="background:#ff9800">Close Room</button>
-    <button id="leaveBtn" style="background:#e53935">Leave Room</button>
+    <span class="statusText" id="topBarStatus"></span>
+    <div class="barButtons">
+      <button id="closeBtn" class="hidden" style="background:#ff9800">Close Room</button>
+      <button id="leaveBtn" style="background:#e53935">Leave Room</button>
+    </div>
   </div>
-  <div id="statusGame"></div>
   <div id="clockBar" class="hidden">
     <div class="clockChip" id="clockTop"><span class="clockName"></span><span class="clockTime"></span></div>
     <div class="clockChip" id="clockBottom"><span class="clockName"></span><span class="clockTime"></span></div>
@@ -334,7 +337,7 @@ function bump(){ lastActivity = Date.now(); }
 
 let flashTimer;
 function flash(t){
-  const s = inRoom ? document.getElementById('statusGame') : document.getElementById('status');
+  const s = inRoom ? document.getElementById('topBarStatus') : document.getElementById('status');
   s.textContent=t; s.style.color='#ff7043';
   clearTimeout(flashTimer); flashTimer=setTimeout(()=>render(),1800);
 }
@@ -343,11 +346,15 @@ function flash(t){
 function enterLobbyView(){
   document.getElementById('lobby').style.display='block';
   document.getElementById('game').style.display='none';
+  document.querySelector('h1').style.display='';
+  document.getElementById('status').style.display='';
   if(loggedIn) document.getElementById('status').textContent='Connected.';
 }
 function enterGameView(){
   document.getElementById('lobby').style.display='none';
   document.getElementById('game').style.display='flex';
+  document.querySelector('h1').style.display='none';
+  document.getElementById('status').style.display='none';
   document.getElementById('headerRoomName').textContent = myRoomName || myRoomCode || '';
 }
 
@@ -623,7 +630,7 @@ function render(){
     b.appendChild(cell);
   }
 
-  const st=document.getElementById('statusGame'); st.style.color='#eee';
+  const st=document.getElementById('topBarStatus'); st.style.color='#eee';
   if(state.over){ st.textContent=winText(); st.style.color='#ffd54f'; }
   else if(you===null) st.textContent='Spectating.';
   else if(!playerMeta[1-you] || !playerMeta[1-you].userId) st.textContent='Waiting for opponent to join…';
