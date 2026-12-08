@@ -242,7 +242,8 @@ function connect(){
           chatLoaded = false;
           document.getElementById('chatMessages').innerHTML = '';
           enterGameView();
-        } else if(!inRoom && wasInRoom){
+        } else if(!inRoom){
+          // not in a room: either just left one, or first connect with no seat
           chatMessages = [];
           chatLoaded = false;
           enterLobbyView();
