@@ -531,12 +531,18 @@ function render(){
     st.textContent=base;
   } else st.textContent='Waiting for opponent…';
 
-  document.getElementById('undo').disabled = !(myTurn() && state.canUndo);
-  document.getElementById('endTurn').disabled = !myTurn();
-  document.getElementById('concede').disabled = !(you !== null && !state.over);
+  // Opponent present = they've joined AND are currently connected
   const oppIdx = you === 0 ? 1 : 0;
-  const oppDisconnected = playerMeta[oppIdx] && playerMeta[oppIdx].userId && !playerMeta[oppIdx].connected;
-  document.getElementById('closeBtn').classList.toggle('hidden', !(you !== null && !state.over && oppDisconnected));
+  const opp = playerMeta[oppIdx];
+  const oppPresent = you !== null && opp && opp.userId && opp.connected;
+  const oppDisconnected = you !== null && opp && opp.userId && !opp.connected;
+
+  document.getElementById('undo').disabled = !(oppPresent && myTurn() && state.canUndo);
+  document.getElementById('endTurn').disabled = !(oppPresent && myTurn());
+  document.getElementById('concede').disabled = !(oppPresent && you !== null && !state.over);
+  document.getElementById('newGame').disabled = !oppPresent;
+
+  document.getElementById('closeBtn').classList.toggle('hidden', !(oppDisconnected && !state.over));
   document.getElementById('controls').classList.toggle('hidden', you === null);
   document.getElementById('overlayNew').classList.toggle('hidden', you === null);
   document.getElementById('overlayLeave').classList.remove('hidden');
