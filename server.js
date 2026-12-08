@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const { EventEmitter } = require('events');
 const session = require('express-session');
 const { WebSocketServer } = require('ws');
 const G = require('./game');
@@ -36,7 +37,7 @@ function loadSetup(){
 }
 
 // ---------- Session ----------
-app.use(session({
+const sessionMiddleware = session({
   secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
   resave: false,
   saveUninitialized: false,
@@ -45,7 +46,8 @@ app.use(session({
     sameSite: 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   },
-}));
+});
+app.use(sessionMiddleware);
 
 // ---------- Auth middleware for everything else ----------
 app.use(authMiddleware());
@@ -66,41 +68,23 @@ wss.on('connection', (ws, req) => {
 });
 
 httpServer.on('upgrade', (req, socket, head) => {
-  // Parse cookies from the upgrade request
-  const cookie = req.headers.cookie || '';
-  const cookies = {};
-  cookie.split(';').forEach(c => {
-    const [k, ...v] = c.split('=');
-    cookies[k.trim()] = v.join('=').trim();
-  });
-
-  // Decode the express-session cookie to get the user
-  // express-session uses a signed cookie; we need to use the same secret
-  // The simplest approach: use the session store directly
-  const sess = req.session; // available because we set up session middleware before upgrade
-  // But during upgrade, req.session may not be populated. Let's use a manual approach.
-  // Actually, for the upgrade event, we can use the session middleware's store.
-
-  // Simplest: attach user info from the session cookie using the session store
-  // express-session stores sessions in a MemoryStore by default.
-  // We can look up the session by its cookie value.
-
-  const sessionCookie = cookies['connect.sid'];
-  let user = null;
-  if (sessionCookie) {
-    // The cookie value is "s:<session-id>.<signature>"
-    // We need to look up the session from the store
-    // Since we're using MemoryStore (default), we can access it
-    const store = app._router && app._router.stack
-      .find(l => l.handle && l.handle.store)
-      ?.handle?.store;
-    // Actually, let's just use a simpler approach: parse the session from the cookie
-    // using the same session secret
-  }
-
-  // Even simpler: we'll handle auth in the first WS message instead
-  wss.handleUpgrade(req, socket, head, (ws) => {
-    wss.emit('connection', ws, req);
+  // Express middleware does NOT run for WebSocket upgrade requests, so the
+  // session middleware never populates req.session on its own. Run it manually
+  // here (with a throwaway response object) so req.session.user is available
+  // to the connection handler.
+  const fakeRes = new EventEmitter();
+  fakeRes.statusCode = 200;
+  fakeRes.headersSent = false;
+  fakeRes.setHeader = () => {};
+  fakeRes.getHeader = () => '';
+  fakeRes.removeHeader = () => {};
+  fakeRes.writeHead = () => {};
+  fakeRes.write = () => true;
+  fakeRes.end = () => {};
+  sessionMiddleware(req, fakeRes, () => {
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
   });
 });
 
