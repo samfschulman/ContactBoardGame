@@ -664,6 +664,8 @@ function render(){
     const row=document.createElement('div'); row.className='playerRow';
     const dot=document.createElement('span'); dot.className='dotOnline '+(playerMeta[i]&&playerMeta[i].userId?(playerMeta[i].connected?'on':'off'):'off');
     const name=document.createElement('span'); name.textContent=playerMeta[i]&&playerMeta[i].displayName?playerMeta[i].displayName:'Waiting…';
+    name.style.fontWeight = '600';   // match .chatAuthor
+    name.style.fontSize  = '13px';   // match .chatMsg
     if(playerMeta[i] && playerMeta[i].userId){
       name.style.color = SEAT_CHAT_COLORS[i];
     } else {
