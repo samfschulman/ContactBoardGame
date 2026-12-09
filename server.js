@@ -88,7 +88,12 @@ function clockShouldRun(room) {
     const s = room.seats[i];
     if (!s.userId || !s.connected) return null;
   }
-  return room.state.turn;
+  // First turn: clock stays paused until the game's first move is made.
+  // firstTurn[0] is only true during turn 0, and moved resets on every
+  // turn transition, so this uniquely means "turn 0, no move yet."
+  const st = room.state;
+  if (st.firstTurn[0] && st.moved.length === 0) return null;
+  return st.turn;
 }
 // Bank elapsed time into the running clock, then resume/pause per current conditions.
 // Called before every broadcast so snapshots are always fresh.

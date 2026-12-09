@@ -102,6 +102,10 @@
   #chatMessages{flex:1;overflow-y:auto;padding:8px}
   .chatMsg{margin-bottom:6px;font-size:13px;line-height:1.4;word-wrap:break-word}
   .chatMsg .chatAuthor{font-weight:600;color:#ffb74d}
+  /* Seat identity badges — same palette as the turn chip and piece tiles */
+  .seatTag{display:inline-block;font-weight:600;font-size:13px;padding:1px 6px;border-radius:4px;vertical-align:middle}
+  .seatTag.seatBlack{background:#111;color:#fff;border:1px solid #555}
+  .seatTag.seatWhite{background:#fff;color:#111}
   .chatMsg .chatTime{color:#666;font-size:11px;margin-left:4px}
   .chatMsg .chatText{color:#ddd}
   #chatInputWrap{display:flex;gap:6px;padding:8px;border-top:1px solid #3a3a3a}
@@ -367,9 +371,9 @@ function buildChatMessageEl(msg) {
   author.className = 'chatAuthor';
   author.textContent = msg.displayName;
   if (playerMeta[0] && playerMeta[0].userId === msg.userId) {
-    author.style.color = '#64b5f6';   // Black player
+    author.classList.add('seatTag', 'seatBlack');
   } else if (playerMeta[1] && playerMeta[1].userId === msg.userId) {
-    author.style.color = '#e0e0e0';   // White player
+    author.classList.add('seatTag', 'seatWhite');
   }
   const time = document.createElement('span');
   time.className = 'chatTime';
@@ -670,15 +674,12 @@ function render(){
 
   const pl = document.getElementById('playerList');
   pl.innerHTML='';
-  const SEAT_CHAT_COLORS = ['#64b5f6', '#e0e0e0'];   // same as chat: Black player, White player
   for(let i=0;i<2;i++){
     const row=document.createElement('div'); row.className='playerRow';
     const dot=document.createElement('span'); dot.className='dotOnline '+(playerMeta[i]&&playerMeta[i].userId?(playerMeta[i].connected?'on':'off'):'off');
     const name=document.createElement('span'); name.textContent=playerMeta[i]&&playerMeta[i].displayName?playerMeta[i].displayName:'Waiting…';
-    name.style.fontWeight = '600';   // match .chatAuthor
-    name.style.fontSize  = '13px';   // match .chatMsg
     if(playerMeta[i] && playerMeta[i].userId){
-      name.style.color = SEAT_CHAT_COLORS[i];
+      name.classList.add('seatTag', i === 0 ? 'seatBlack' : 'seatWhite');
     } else {
       name.style.color = '#777';
     }
