@@ -21,7 +21,7 @@
 
   /* ---- Lobby ---- */
   #lobby{width:100%;max-width:600px}
-  #lobbyTopBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%}
+  #lobbyTopBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #lobbyTopBar .barFiller{flex:1}
   #lobby h2{font-size:16px;margin:12px 0 6px}
   #roomList{display:flex;flex-direction:column;gap:8px}
@@ -35,8 +35,8 @@
   .btnSpectate{background:#7e57c2}
   .btnDisabled{background:#555!important;cursor:default!important}
 
-  #drawModal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:250}
-  #drawBox{background:#222;padding:20px 28px;border-radius:10px;text-align:center;min-width:300px}
+  #drawModal{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:250;pointer-events:none}
+  #drawBox{background:#222;padding:20px 28px;border-radius:10px;text-align:center;min-width:300px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   #drawText{font-size:15px;margin-bottom:4px}
   
 /* ---- Create-room modal ---- */
@@ -62,13 +62,13 @@
   /* ---- Game ---- */
   #game{display:none;flex-direction:column;align-items:center;width:100%}
   #topBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
-  #topBar .roomLabel{color:#aaa;white-space:nowrap;flex-shrink:0}
-  #topBar .roomLabel b{color:#eee}
   #topBar .statusText{flex:1;text-align:center;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #topBar .barButtons{display:flex;gap:8px;flex-shrink:0}
   #main{display:flex;gap:18px;align-items:flex-start;justify-content:center;margin-top:4px}
 
   #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
+  #roomLabel{font-size:12px;color:#aaa;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #roomLabel b{color:#eee}
   #turnChip{font-weight:600;padding:8px 10px;border-radius:6px;margin-bottom:14px;text-align:center;font-size:13px}
   .chip.black{background:#111;color:#fff;border:1px solid #555}
   .chip.white{background:#fff;color:#111}
@@ -92,6 +92,7 @@
   .dot.gray.off{background:#404040}
 
   #board{display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(11,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
+  #board.board-locked{pointer-events:none}
   .cell{position:relative;background:#bbb;cursor:pointer}
   .cell.home{background:#f5f5f5}
   .cell.obj::after{content:'';position:absolute;inset:42%;background:#111;border-radius:2px}
@@ -122,8 +123,8 @@
   #leftColumn{display:flex;flex-direction:column;gap:12px;width:168px}
   #boardWrap{display:flex;flex-direction:column}
   #controls{display:flex;justify-content:space-between;margin-top:12px}
-  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:200}
-  #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:200;pointer-events:none}
+  #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   #turnBanner{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e88e5;color:#fff;padding:10px 22px;border-radius:8px;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:50}
   #turnBanner.hidden{display:none}
   #turnBanner.flash{animation:turnflash 1.8s ease forwards}
@@ -132,6 +133,11 @@
 </style>
 </head>
 <body>
+<!-- LOBBY TOP BAR (lobby view only; mirrors ingame #topBar placement) -->
+<div id="lobbyTopBar" style="display:none">
+  <span class="barFiller"></span>
+  <div id="lobbyLogin" class="loginInline"></div>
+</div>
 <h1>Contact</h1>
 <div id="status">Connecting…</div>
 
@@ -143,10 +149,6 @@
 
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
-  <div id="lobbyTopBar">
-    <span class="barFiller"></span>
-    <div id="lobbyLogin" class="loginInline"></div>
-  </div>
   <button id="createBtn">Create Room</button>
   <h2>Open Rooms</h2>
   <div id="roomList"></div>
@@ -155,7 +157,6 @@
 <!-- GAME VIEW -->
 <div id="game">
   <div id="topBar">
-    <span class="roomLabel">Room: <b id="headerRoomName"></b></span>
     <span class="statusText" id="topBarStatus"></span>
     <div class="barButtons">
       <button id="closeBtn" class="hidden" style="background:#ff9800">Close Room</button>
@@ -170,6 +171,7 @@
   <div id="main">
     <div id="leftColumn">
       <div id="leftPanel">
+        <div id="roomLabel">Room: <b id="headerRoomName"></b></div>
         <div id="turnChip">—</div>
         <div id="playerList"></div>
         <div id="spectatorSection" class="hidden">
@@ -310,6 +312,7 @@ function connect(){
         document.getElementById('status').style.display='none';
         document.getElementById('game').style.display='none';
         document.getElementById('lobby').style.display='none';
+        document.getElementById('lobbyTopBar').style.display='none';
         document.getElementById('loginPrompt').style.display='block';
         document.getElementById('overlay').classList.add('hidden');
         document.getElementById('drawModal').classList.add('hidden');
@@ -381,6 +384,7 @@ function flash(t){
 // ---------- View switching ----------
 function enterLobbyView(){
   document.getElementById('lobby').style.display='block';
+  document.getElementById('lobbyTopBar').style.display='flex';
   document.getElementById('game').style.display='none';
   document.querySelector('h1').style.display='';
   document.getElementById('status').style.display='';
@@ -391,6 +395,7 @@ function enterLobbyView(){
 }
 function enterGameView(){
   document.getElementById('lobby').style.display='none';
+  document.getElementById('lobbyTopBar').style.display='none';
   document.getElementById('game').style.display='flex';
   document.querySelector('h1').style.display='none';
   document.getElementById('status').style.display='none';
@@ -714,6 +719,10 @@ function render(){
   } else {
     drawModal.classList.add('hidden');
   }
+
+  // Lock the board while either modal is up — chat and logout stay usable
+  document.getElementById('board').classList.toggle('board-locked',
+    state.over || !!(state.drawOffer && you !== null));
 
   // Left panel: turn chip + player list + spectator list + action dots
   const chip=document.getElementById('turnChip');
