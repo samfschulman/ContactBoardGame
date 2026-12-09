@@ -33,7 +33,11 @@
   .btnSpectate{background:#7e57c2}
   .btnDisabled{background:#555!important;cursor:default!important}
 
-  /* ---- Create-room modal ---- */
+  #drawModal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:250}
+  #drawBox{background:#222;padding:20px 28px;border-radius:10px;text-align:center;min-width:300px}
+  #drawText{font-size:15px;margin-bottom:4px}
+  
+/* ---- Create-room modal ---- */
   #createModal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:300}
   #createBox{background:#222;padding:20px 24px;border-radius:10px;width:340px}
   #createBox .modalTitle{font-weight:600;font-size:16px;margin-bottom:8px}
@@ -70,7 +74,7 @@
   .playerRow{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;color:#ccc}
   .playerRow .dotOnline{width:8px;height:8px;border-radius:50%}
   .dotOnline.on{background:#43a047}.dotOnline.off{background:#e53935}
-  #spectatorSection{margin-top:10px;padding-top:8px;border-top:1px solid #3a3a3a}
+  #spectatorSection{margin-top:10px;padding-top:8px;padding-bottom:8px;border-top:1px solid #3a3a3a;border-bottom:1px solid #3a3a3a;margin-bottom:10px}
   #spectatorHeader{margin-bottom:4px}
   #panelActions{display:flex;flex-direction:column;gap:8px}
   #panelActions button{width:100%}
@@ -167,7 +171,7 @@
       </div>
       <div id="panelActions">
         <button id="concede" disabled style="background:#e53935">Concede</button>
-        <button id="newGame">New Game</button>
+        <button id="offerDraw" disabled>Offer Draw</button>
       </div>
     </div>
     <div id="boardWrap">
@@ -187,9 +191,16 @@
     </div>
   </div>
 </div><!-- /game -->
-</div><!-- /game -->
 
 <div id="turnBanner" class="hidden">Your turn</div>
+<div id="drawModal" class="hidden"><div id="drawBox">
+  <div id="drawText"></div>
+  <div class="modalActions">
+    <button id="drawWithdraw" class="hidden" style="background:#ff9800">Withdraw</button>
+    <button id="drawDecline" class="hidden">Decline</button>
+    <button id="drawAccept" class="hidden" style="background:#43a047">Accept</button>
+  </div>
+</div></div>
 <div id="createModal" class="hidden"><div id="createBox">
   <div class="modalTitle">Create Room</div>
   <label>Room name</label>
@@ -338,6 +349,7 @@ function connect(){
       case 'gameResult':
         resultInfo = m;
         break;
+      case 'drawDeclined': flash(m.byName + ' declined the draw offer.'); break;
     }
   };
   ws.onclose = () => setTimeout(connect, 1500);
@@ -499,7 +511,7 @@ const isHome = r => r<2 || r>8;
 const isObj  = (r,c) => OBJECTIVES.some(([a,b])=>a===r&&b===c);
 const pieceAt = (r,c) => state ? state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c) : null;
 const myTurn = () => state && state.turn===you && !state.over;
-const winText = () => (state.winner===0?'Black':'White') + ' wins' + (resultInfo && resultInfo.byTime ? ' on time' : '') + '!';
+const winText = () => state.draw ? 'Draw' : (state.winner===0?'Black':'White') + ' wins' + (resultInfo && resultInfo.byTime ? ' on time' : '') + '!';
 
 // ---------- Audio ----------
 let audioCtx=null;
@@ -661,7 +673,7 @@ function render(){
   document.getElementById('undo').disabled = !(oppPresent && myTurn() && state.canUndo);
   document.getElementById('endTurn').disabled = !(oppPresent && myTurn());
   document.getElementById('concede').disabled = !(oppPresent && you !== null && !state.over);
-  document.getElementById('newGame').disabled = !oppPresent;
+  document.getElementById('offerDraw').disabled = !(oppPresent && you !== null && !state.over && !state.drawOffer);
 
   document.getElementById('closeBtn').classList.toggle('hidden', !(oppDisconnected && !state.over));
   document.getElementById('controls').classList.toggle('hidden', you === null);
@@ -672,10 +684,23 @@ function render(){
   document.getElementById('overlayClose').classList.toggle('hidden', !isOwner);
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
   if(state.over) document.getElementById('overlayText').textContent=winText();
+  
+  const drawModal = document.getElementById('drawModal');
+  if (state.drawOffer && !state.over && you !== null) {
+    drawModal.classList.remove('hidden');
+    document.getElementById('drawWithdraw').classList.toggle('hidden', state.drawOffer.by !== you);
+    document.getElementById('drawDecline').classList.toggle('hidden', state.drawOffer.by === you);
+    document.getElementById('drawAccept').classList.toggle('hidden', state.drawOffer.by === you);
+    document.getElementById('drawText').textContent = state.drawOffer.by === you
+      ? 'Draw offer sent — waiting for response…'
+      : state.drawOffer.byName + ' offers a draw.';
+  } else {
+    drawModal.classList.add('hidden');
+  }
 
   // Left panel: turn chip + player list + spectator list + action dots
   const chip=document.getElementById('turnChip');
-  if(state.over){ chip.textContent=(state.winner===0?'Black':'White')+' wins'; chip.className='chip win'; }
+  if(state.over){ chip.textContent = state.draw ? 'Draw' : (state.winner===0?'Black':'White')+' wins'; chip.className='chip win'; }
   else { const t=state.turn; chip.textContent=(t===0?'Black':'White')+' to move'; chip.className='chip '+(t===0?'black':'white'); }
 
   const pl = document.getElementById('playerList');
@@ -751,7 +776,10 @@ document.getElementById('endTurn').addEventListener('click',()=>{ bump(); send({
 document.getElementById('concede').addEventListener('click',()=>{ bump(); if(confirm('Concede this game? You will lose.')) send({t:'concede'}); });
 document.getElementById('closeBtn').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });
 document.getElementById('leaveBtn').addEventListener('click',()=>{ bump(); send({t:'leaveRoom'}); });
-document.getElementById('newGame').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
+document.getElementById('offerDraw').addEventListener('click',()=>{ bump(); send({t:'offerDraw'}); });
+document.getElementById('drawAccept').addEventListener('click',()=>{ bump(); send({t:'respondDraw', accept:true}); });
+document.getElementById('drawDecline').addEventListener('click',()=>{ bump(); send({t:'respondDraw', accept:false}); });
+document.getElementById('drawWithdraw').addEventListener('click',()=>{ bump(); send({t:'cancelDraw'}); });
 document.getElementById('overlayNew').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
 document.getElementById('overlayLeave').addEventListener('click',()=>{ bump(); send({t:'leaveRoom'}); });
 document.getElementById('overlayClose').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });

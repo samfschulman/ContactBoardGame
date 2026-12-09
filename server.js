@@ -291,6 +291,7 @@ function handleWsConnection(ws, req) {
       room.state = G.freshState(loadSetup());
       room.hist = [];
       initClocks(room);
+      room.drawOffer = null;
       pubRoomState(c.roomCode);
       pubLobby();
       return;
@@ -321,7 +322,40 @@ function handleWsConnection(ws, req) {
     if (!room || !room.state) return;
     const state = room.state;
     const p = c.seatIndex;
-
+    // ---------- DRAW OFFERS ----------
+    if (m.t === 'offerDraw') {
+      if (state.over) return;
+      if (room.drawOffer) return note(c.roomCode, 'A draw offer is already pending.');
+      if (!room.seats[1 - p].userId) return note(c.roomCode, 'No opponent to offer a draw to.');
+      room.drawOffer = { by: p, byName: c.displayName };
+      pubRoom(c.roomCode, { t: 'drawOffer', by: p, byName: c.displayName });
+      pubRoomState(c.roomCode);
+      return;
+    }
+    if (m.t === 'cancelDraw') {
+      if (!room.drawOffer || room.drawOffer.by !== p) return;
+      room.drawOffer = null;
+      pubRoomState(c.roomCode);
+      return;
+    }
+    if (m.t === 'respondDraw') {
+      if (!room.drawOffer) return note(c.roomCode, 'No pending draw offer.');
+      if (p === room.drawOffer.by) return note(c.roomCode, 'That offer is yours.');
+      if (state.over) { room.drawOffer = null; return; }
+      if (m.accept) {
+        state.winner = null;
+        state.draw = true;
+        state.over = true;
+        room.drawOffer = null;
+        pubRoom(c.roomCode, { t: 'gameResult', winner: null, draw: true });
+      } else {
+        const byName = room.drawOffer.byName;
+        room.drawOffer = null;
+        pubRoom(c.roomCode, { t: 'drawDeclined', byName: byName });
+      }
+      pubRoomState(c.roomCode);
+      return;
+    }
     if (m.t === 'concede') {
       if (state.over) return;
       state.winner = 1 - p;
@@ -425,6 +459,7 @@ function pubRoom(code, msg) {
 function pubRoomState(code) {
   const room = rooms.get(code);
   if (!room || !room.state) return;
+  if (room.state.over) room.drawOffer = null;   // a finished game can't have a live offer
   resyncClock(room);
   const players = room.seats.map(s => ({
     displayName: s.displayName, connected: s.connected, userId: s.userId,
@@ -443,6 +478,7 @@ function pubRoomState(code) {
       ownerUserId: room.ownerUserId,
       clocks: room.clocks,
       timeControl: clockConfig(room),
+      drawOffer: room.drawOffer,
       chatHistory: room.chatHistory,
     }),
   });

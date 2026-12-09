@@ -14,6 +14,7 @@ class Room {
     this.ownerUserId = hostUserId;
     this.settings = null;      // room options (time control, etc.)
     this.chatHistory = [];     // last 50 messages, shared across new games
+    this.drawOffer = null;     // { by: seatIndex, byName } while pending
     this.state = null;         // set by caller (game.freshState())
     this.hist = [];
     this.seats = [
