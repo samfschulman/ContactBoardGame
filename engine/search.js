@@ -1,0 +1,346 @@
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules'), require('./evaluate'));
+  else root.ContactEngine = factory(root.ContactRules, root.ContactEvaluation);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (R, E) {
+  'use strict';
+
+  const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const STOP = {};
+  const END_TURN = { t: 'endTurn' };
+  const GENERATED = { validate: false };
+  const MATE_THRESHOLD = E.WIN_SCORE - 64;
+  const isMate = score => Math.abs(score) >= MATE_THRESHOLD;
+  const signFor = player => player === 0 ? 1 : -1;
+  const remember = (cache, key, value, limit) => {
+    if (cache.size >= limit && !cache.has(key)) {
+      const keep = Math.floor(limit * 0.75);
+      for (const oldKey of cache.keys()) {
+        cache.delete(oldKey);
+        if (cache.size <= keep) break;
+      }
+    }
+    cache.set(key, value);
+    return value;
+  };
+
+  // Piece identities, types, colors and objectives are fixed within one search.
+  // Captured pieces can never return, so their last position is irrelevant.
+  function boardKey(state, keepCaptured = false) {
+    let key = '';
+    for (const p of state.pieces) {
+      const squareAndFacing = 1 + (p.r * 9 + p.c) * 4 + p.facing;
+      key += String.fromCharCode(p.removed ? (keepCaptured ? 512 + squareAndFacing : 0) : squareAndFacing);
+    }
+    return key;
+  }
+
+  function turnKey(state, board) {
+    const { turn, firstTurn, budget, moved, over, winner, draw } = state;
+    return board + '|' + [turn, +firstTurn[0], +firstTurn[1], budget.moves, +budget.rotate,
+      +budget.attack, +over, winner, +draw, ...moved.slice().sort((a, b) => a - b)].join(',');
+  }
+
+  function placementKey(board) {
+    let key = '';
+    for (let i = 0; i < board.length; i++) key += String.fromCharCode((board.charCodeAt(i) + 3) >> 2);
+    return key;
+  }
+
+  function analyze(input, options = {}, onProgress) {
+    options = options || {};
+    const started = now();
+    const timeMs = Math.max(1, Number(options.timeMs) || 500);
+    const deadline = started + timeMs;
+    const maxDepth = Math.max(1, Math.min(24, options.maxDepth || 24));
+    const beamWidth = Math.max(1, Math.min(80, options.beamWidth || 8));
+    const rootWidth = Math.max(1, Math.min(80, options.rootWidth || 8));
+    const innerWidth = Math.max(1, Math.min(80, options.innerWidth || Math.max(4, Math.ceil(rootWidth / 2))));
+    const state = R.snapshot(input);
+    const customEvaluator = typeof options.evaluator === 'function';
+    const evaluator = customEvaluator ? options.evaluator : E.evaluate;
+    const boardOf = s => boardKey(s, customEvaluator);
+    const quietOptions = { ...options.evaluationOptions, fast: false };
+    const fastOptions = { ...quietOptions, fast: true };
+    const table = new Map(), turnCache = new Map(), winCache = new Map();
+    const fastScores = new Map(), quietScores = new Map();
+    let nodes = 0, work = 0, generated = 0, pruned = 0, cacheHits = 0, aborted = false;
+
+    function check(force = false) {
+      if (force || (++work & 31) === 0) {
+        if (now() >= deadline || (options.maxNodes && nodes >= options.maxNodes) ||
+          (options.shouldStop && options.shouldStop())) throw STOP;
+      }
+    }
+
+    function evaluateAt(s, fast) {
+      if (s.over) return E.evaluate(s);
+      const value = evaluator(s, fast ? fastOptions : quietOptions);
+      const score = typeof value === 'number' ? value : value?.score;
+      if (!Number.isFinite(score)) throw new TypeError('Evaluator must return a finite numeric score.');
+      return { ...value, score: Math.max(-E.WIN_SCORE / 2, Math.min(E.WIN_SCORE / 2, score)), terminal: false };
+    }
+
+    function staticScore(s, fast, board = boardOf(s)) {
+      const cache = fast ? fastScores : quietScores;
+      const key = customEvaluator ? turnKey(s, board) : board;
+      if (cache.has(key)) return cache.get(key);
+      return remember(cache, key, evaluateAt(s, fast).score, 32000);
+    }
+
+    const initial = evaluateAt(state, false);
+    const initialWinner = E.terminalWinner(state);
+    const fallback = state.over ? [] : [END_TURN];
+    let completed = { score: initial.score, depth: 0, completedDepth: 0, bestTurn: fallback,
+      pv: state.over ? [] : [{ player: state.turn, actions: fallback }] };
+
+    function result() {
+      const mate = !state.over && isMate(completed.score);
+      const winningLine = mate ? (completed.score > 0 ? 0 : 1) : null;
+      const winIn = mate ? Math.ceil((E.WIN_SCORE - Math.abs(completed.score) + 1) / 2) : null;
+      return { ...completed, winningLine, winIn, nodes, generated, pruned, cacheHits, elapsedMs: now() - started,
+        aborted, selective: true, terminal: !!state.over, winner: initialWinner, draw: E.isTerminalDraw(state),
+        requestedDepth: maxDepth, beamWidth, rootWidth, breakdown: initial.breakdown || null };
+    }
+    if (state.over) return result();
+
+    function immediateWin(s, key) {
+      if (winCache.has(key)) return winCache.get(key);
+      check();
+      return remember(winCache, key, R.findWinningTurn(s, check), 32000);
+    }
+
+    function generateTurns(s, key, width, layerWidth, atRoot = false) {
+      const cacheKey = key + ':' + width + ':' + layerWidth;
+      if (turnCache.has(cacheKey)) {
+        cacheHits++;
+        return turnCache.get(cacheKey);
+      }
+      const sign = signFor(s.turn);
+      const actionCount = s.budget.moves + +s.budget.rotate + +s.budget.attack;
+      const initialBoard = boardOf(s);
+      const candidates = new Map();
+
+      function finish(node) {
+        const prior = candidates.get(node.board);
+        if (prior && prior.actions.length <= node.actions.length + 1) return prior;
+        const state = R.applyAction(node.state, END_TURN, GENERATED);
+        const candidate = { state, board: node.board, key: turnKey(state, node.board), actions: [...node.actions, END_TURN],
+          score: customEvaluator ? staticScore(state, true, node.board) : node.score };
+        candidates.set(node.board, candidate);
+        return candidate;
+      }
+
+      function loses(candidate) {
+        if (candidate.loses === undefined) candidate.loses = !!immediateWin(candidate.state, candidate.key);
+        return candidate.loses;
+      }
+
+      let beam = [{ state: s, board: initialBoard, actions: [], score: staticScore(s, true, initialBoard) }];
+      const underThreat = loses(finish(beam[0]));
+      let needFallback = atRoot && underThreat && !completed.depth;
+      const byScore = (a, b) => sign * (b.score - a.score) || a.actions.length - b.actions.length;
+
+      for (let layer = 0; layer < actionCount && beam.length; layer++) {
+        check(true);
+        const next = new Map();
+        for (const node of beam) {
+          for (const action of R.actions(node.state)) {
+            if (action.t === 'endTurn') continue;
+            check();
+            generated++;
+            const child = R.applyAction(node.state, action, GENERATED);
+            const board = boardOf(child);
+            const childKey = turnKey(child, board);
+            if (next.has(childKey)) continue;
+            const branch = { state: child, board, actions: [...node.actions, action],
+              score: staticScore(child, true, board) };
+            // When passing loses, give partial turns that already parry the threat
+            // room in the beam even if their positional score is worse.
+            const candidate = finish(branch);
+            branch.loses = atRoot && underThreat && loses(candidate);
+            if (needFallback && !branch.loses) {
+              completed = { ...completed, bestTurn: candidate.actions, pv: [{ player: s.turn, actions: candidate.actions }] };
+              needFallback = false;
+            }
+            next.set(childKey, branch);
+          }
+        }
+        const ordered = [...next.values()].sort(byScore);
+        pruned += Math.max(0, ordered.length - layerWidth);
+        if (underThreat && !atRoot) {
+          // The final shortlist checks every contender before excluding all
+          // defenses. Within the action beam, probe the leading prefixes first.
+          const prefixes = ordered.slice(0, layerWidth * 2);
+          for (const prefix of prefixes) prefix.loses = loses(candidates.get(prefix.board));
+          beam = prefixes.sort((a, b) => a.loses - b.loses).slice(0, layerWidth);
+        } else {
+          if (underThreat) ordered.sort((a, b) => a.loses - b.loses);
+          beam = ordered.slice(0, layerWidth);
+        }
+      }
+
+      const ordered = [...candidates.values()].sort(byScore);
+      const safe = [];
+      const placements = new Set();
+      const rotations = [];
+      for (const candidate of ordered) {
+        check();
+        const placement = placementKey(candidate.board);
+        if (placements.has(placement)) {
+          rotations.push(candidate);
+        } else if (!loses(candidate)) {
+          safe.push(candidate);
+          placements.add(placement);
+        }
+        if (safe.length === width) break;
+      }
+      // Keep different movement plans ahead of extra facings for the same plan.
+      for (const candidate of rotations) {
+        if (safe.length === width) break;
+        check();
+        if (!loses(candidate)) safe.push(candidate);
+      }
+      // An immediately losing turn cannot improve any safe line. Retain a
+      // legal losing line when every generated option allows the reply.
+      const selected = safe.length ? safe : [ordered[0]];
+      pruned += ordered.length - selected.length;
+      return remember(turnCache, cacheKey, selected, 4500);
+    }
+
+    function winLine(s, actions, ply) {
+      return { score: signFor(s.turn) * (E.WIN_SCORE - ply), pv: [{ player: s.turn, actions }] };
+    }
+
+    function quietSearch(s, key, alpha, beta, ply, capturesLeft) {
+      const win = immediateWin(s, key);
+      if (win) return winLine(s, win, ply);
+
+      const board = boardOf(s);
+      if (capturesLeft === 0) return { score: staticScore(s, false, board), pv: [] };
+      const pass = R.applyAction(s, END_TURN, GENERATED);
+      const underThreat = immediateWin(pass, turnKey(pass, board));
+      const sign = signFor(s.turn);
+      let best = { score: underThreat ? -sign * Infinity : staticScore(s, false, board), pv: [] };
+      const updateBounds = () => {
+        if (sign > 0) alpha = Math.max(alpha, best.score);
+        else beta = Math.min(beta, best.score);
+        return alpha >= beta;
+      };
+
+      let candidates;
+      if (underThreat) {
+        // Passing loses. Search actual parries before evaluating the position.
+        candidates = generateTurns(s, key, innerWidth, beamWidth);
+      } else {
+        if (updateBounds() || !s.budget.attack) return best;
+        candidates = R.captureSequences(s, check).map(actions => {
+          let child = s;
+          for (const action of actions) child = R.applyAction(child, action, GENERATED);
+          const state = R.applyAction(child, END_TURN, GENERATED);
+          const board = boardOf(state);
+          return { state, key: turnKey(state, board), actions: [...actions, END_TURN],
+            score: staticScore(state, true, board) };
+        }).sort((a, b) => sign * (b.score - a.score)).slice(0, 3);
+      }
+
+      for (const candidate of candidates) {
+        check(true);
+        nodes++;
+        const reply = quietSearch(candidate.state, candidate.key, alpha, beta, ply + 1, underThreat ? 0 : capturesLeft - 1);
+        if (sign * (reply.score - best.score) > 0) {
+          best = { score: reply.score, pv: [{ player: s.turn, actions: candidate.actions }, ...reply.pv] };
+        }
+        if (updateBounds()) break;
+      }
+      return best;
+    }
+
+    function search(s, key, depth, alpha, beta, ply, rootBeam) {
+      check(true);
+      nodes++;
+      if (s.over) {
+        const winner = E.terminalWinner(s);
+        return { score: winner === null ? 0 : signFor(winner) * (E.WIN_SCORE - Math.max(0, ply - 1)), pv: [] };
+      }
+      if (depth === 0) return quietSearch(s, key, alpha, beta, ply, 2);
+      const win = immediateWin(s, key);
+      if (win) return winLine(s, win, ply);
+
+      const width = ply === 0 ? rootWidth : innerWidth;
+      const layerWidth = ply === 0 ? rootBeam : beamWidth;
+      const tableKey = key + ':' + width + ':' + layerWidth;
+      const entry = table.get(tableKey);
+      if (entry && entry.depth >= depth) {
+        const score = isMate(entry.score) ? entry.score - Math.sign(entry.score) * ply : entry.score;
+        if (entry.flag === 'exact' || (entry.flag === 'lower' && score >= beta) ||
+          (entry.flag === 'upper' && score <= alpha)) {
+          cacheHits++;
+          return { score, pv: entry.pv };
+        }
+      }
+
+      let candidates = generateTurns(s, key, width, layerWidth, ply === 0);
+      if (ply === 0 && !completed.depth) {
+        const first = candidates[0];
+        completed = { ...completed, bestTurn: first.actions, pv: [{ player: s.turn, actions: first.actions }] };
+      }
+      if (entry?.firstKey) {
+        const preferred = candidates.find(c => c.key === entry.firstKey);
+        if (preferred && preferred !== candidates[0]) candidates = [preferred, ...candidates.filter(c => c !== preferred)];
+      }
+
+      const alphaOriginal = alpha, betaOriginal = beta, sign = signFor(s.turn);
+      let best = -sign * Infinity, pv = [], firstKey;
+      for (const candidate of candidates) {
+        let next;
+        if (firstKey && depth > 1 && Number.isFinite(best) && beta - alpha > 0.000001) {
+          // The previous iteration's best turn gets the full window. A later
+          // turn only needs a full search if it improves on that turn's bound.
+          const scoutAlpha = sign > 0 ? alpha : beta - 0.000001;
+          const scoutBeta = sign > 0 ? alpha + 0.000001 : beta;
+          next = search(candidate.state, candidate.key, depth - 1, scoutAlpha, scoutBeta, ply + 1, rootBeam);
+        }
+        if (!next || (next.score > alpha && next.score < beta)) {
+          next = search(candidate.state, candidate.key, depth - 1, alpha, beta, ply + 1, rootBeam);
+        }
+        if (sign * (next.score - best) > 0) {
+          best = next.score;
+          firstKey = candidate.key;
+          pv = [{ player: s.turn, actions: candidate.actions }, ...next.pv];
+        }
+        if (sign > 0) alpha = Math.max(alpha, best);
+        else beta = Math.min(beta, best);
+        if (alpha >= beta) break;
+      }
+      const flag = best <= alphaOriginal ? 'upper' : best >= betaOriginal ? 'lower' : 'exact';
+      if (!entry || depth >= entry.depth) {
+        const score = isMate(best) ? best + Math.sign(best) * ply : best;
+        remember(table, tableKey, { depth, score, flag, pv, firstKey }, 24000);
+      }
+      return { score: best, pv };
+    }
+
+    const rootKey = turnKey(state, boardOf(state));
+    let rootBeam = beamWidth;
+    for (let depth = 1; depth <= maxDepth; depth++) {
+      try {
+        const found = search(state, rootKey, depth, -Infinity, Infinity, 0, rootBeam);
+        completed = { score: found.score, depth, completedDepth: depth, pv: found.pv,
+          bestTurn: found.pv[0]?.actions || fallback };
+        if (onProgress) onProgress(result());
+        // No search can find a faster win than a legal win on this turn.
+        if (Math.abs(found.score) === E.WIN_SCORE) break;
+        // A losing line in a selective search merits a wider look at defenses.
+        if (isMate(found.score) && signFor(state.turn) * found.score < 0) rootBeam = Math.min(80, rootBeam * 2);
+      } catch (error) {
+        if (error !== STOP) throw error;
+        aborted = true;
+        break;
+      }
+    }
+
+    return result();
+  }
+
+  return { analyze };
+}));

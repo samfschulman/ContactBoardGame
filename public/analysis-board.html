@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Analysis board · Contact</title>
+  <link rel="stylesheet" href="/analysis-panel.css">
+  <link rel="stylesheet" href="/analysis-board.css">
+</head>
+<body>
+<main id="analysis-board-app" class="analysis-workspace">
+  <header class="workspace-header">
+    <div><a class="brand" href="/">CONTACT</a><h1>Analysis board</h1><p>Arrange a position, then play both sides. Evaluation stays on in both modes.</p></div>
+    <a class="lobby-link" href="/">Back to lobby <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="workspace-layout">
+    <section class="board-column" aria-label="Board and analysis">
+      <div class="position-heading"><div><h2 id="board-status">Loading board…</h2><p id="board-budget"></p></div><button id="board-flip" class="button quiet" type="button">Flip board</button></div>
+      <div class="board-frame">
+        <div id="board-eval-bar"></div>
+        <div id="board-ranks" class="board-ranks" aria-hidden="true"></div>
+        <div class="board-surface"><div id="board-grid" class="board-grid" role="group" aria-label="Contact board"></div><div id="board-files" class="board-files" aria-hidden="true"></div></div>
+      </div>
+      <div class="play-navigation">
+        <div class="step-buttons"><button id="board-back" class="button" type="button" aria-label="Previous action">← Back</button><button id="board-forward" class="button" type="button" aria-label="Next action">Forward →</button></div>
+        <button id="board-end-turn" class="button primary" type="button">End turn</button>
+      </div>
+      <div id="board-notice" class="board-notice" role="status" aria-live="polite" hidden></div>
+      <section id="board-analysis-panel" aria-label="Engine analysis"></section>
+    </section>
+    <aside class="tools-column" aria-label="Position tools">
+      <section class="tool-card">
+        <div class="mode-switch" aria-label="Board mode"><button id="board-mode-edit" type="button" aria-pressed="true">Edit</button><button id="board-mode-play" type="button" aria-pressed="false">Play</button></div>
+        <p id="board-mode-help" class="tool-help">Place pieces or select one to move, rotate, or remove.</p>
+        <div class="setup-controls"><label>Side to move<select id="board-turn"><option value="0">Black</option><option value="1">White</option></select></label><label class="check-label"><input id="board-opening" type="checkbox"> Black opening turn</label></div>
+      </section>
+      <section id="board-editor" class="tool-card">
+        <div class="section-heading"><h2>Pieces</h2><div class="edit-tools"><button id="board-select-tool" class="button small" type="button" aria-pressed="true">Select / move</button><button id="board-erase-tool" class="button small" type="button" aria-pressed="false">Erase</button></div></div>
+        <div id="board-palette" class="piece-palette"></div>
+      </section>
+      <section class="tool-card selection-card">
+        <h2>Selected piece</h2><p id="board-selection" class="tool-help">Select a piece on the board.</p>
+        <label>Facing on screen<select id="board-facing"><option value="0">North ↑</option><option value="1">East →</option><option value="2">South ↓</option><option value="3">West ←</option></select></label>
+        <div class="selection-actions"><button id="board-rotate" class="button" type="button">Apply facing</button><button id="board-delete" class="button danger quiet" type="button">Remove</button></div>
+      </section>
+      <section class="tool-card">
+        <h2>Starting position</h2><label class="visually-hidden" for="board-preset">Preset</label><select id="board-preset"></select><p id="board-preset-description" class="tool-help"></p>
+        <div class="preset-actions"><button id="board-load" class="button" type="button">Load preset</button><button id="board-clear" class="button quiet" type="button">Clear board</button></div>
+        <button id="board-restart" class="button full-width quiet" type="button">Restart from edited start</button>
+      </section>
+      <section class="tool-card history-card"><div class="section-heading"><h2>Move history</h2><span id="board-history-step" class="history-count"></span></div><p class="history-key">S Sprinter · K Kicker · L Lancer · C Crusher · B Blocker. x capture · &lt; counterclockwise · &gt; clockwise · V half-turn.</p><ol id="board-history" class="board-history"></ol></section>
+    </aside>
+  </div>
+  <footer class="workspace-footer">Local analysis only. Nothing here changes a multiplayer room. Scores are experimental engine estimates.</footer>
+</main>
+<script src="/analysis/game.js"></script>
+<script src="/analysis/rules.js"></script>
+<script src="/analysis-board-state.js"></script>
+<script src="/notation.js"></script>
+<script src="/analysis-panel.js"></script>
+<script src="/analysis-board.js"></script>
+</body>
+</html>

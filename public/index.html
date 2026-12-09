@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contact</title>
+<link rel="stylesheet" href="/analysis-panel.css">
 <style>
   *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;background:#222;color:#eee;margin:0;padding:12px;display:flex;flex-direction:column;align-items:center}
@@ -24,6 +25,10 @@
   #lobbyTopBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #lobbyTopBar .barFiller{flex:1}
   #lobby h2{font-size:16px;margin:12px 0 6px}
+  .lobbyActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .analysisBoardLink{display:inline-flex;align-items:center;justify-content:center;background:#546e7a;color:#fff;text-decoration:none;border-radius:6px;padding:6px 12px;font:inherit;font-size:14px}
+  .analysisBoardLink:hover{background:#607d8b}
+  .analysisBoardLink:focus-visible{outline:2px solid #90caf9;outline-offset:3px}
   #roomList{display:flex;flex-direction:column;gap:8px}
   .roomCard{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between}
   .roomCard .info{flex:1}
@@ -145,11 +150,12 @@
 <div id="loginPrompt" style="display:none;text-align:center;margin-top:48px">
   <div style="font-size:15px;margin-bottom:14px">Please log in to play.</div>
   <div id="promptLogin" class="loginInline" style="justify-content:center"></div>
+  <a class="analysisBoardLink" href="/analysis-board.html" style="margin-top:14px">Start Analysis Board</a>
 </div>
 
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
-  <button id="createBtn">Create Room</button>
+  <div class="lobbyActions"><button id="createBtn">Create Room</button><a id="analysisBoardBtn" class="analysisBoardLink" href="/analysis-board.html">Start Analysis Board</a></div>
   <h2>Open Rooms</h2>
   <div id="roomList"></div>
 </div>
@@ -188,7 +194,10 @@
       </div>
     </div>
     <div id="boardWrap">
-      <div id="board"></div>
+      <div class="analysis-board-row"><div id="analysisBar" hidden></div><div id="board"></div></div>
+      <section id="analysisPanel" aria-label="Position analysis" hidden></section>
+      <p id="analysisNotice" class="analysis-permission-note" hidden></p>
+      <p id="analysisTimingNote" class="analysis-permission-note" hidden>Evaluation uses the last completed turn and updates after End Turn.</p>
       <div id="controls">
         <button id="undo" disabled>Undo</button>
         <button id="endTurn" disabled>End Turn</button>
@@ -218,6 +227,8 @@
   <div class="modalTitle">Create Room</div>
   <label>Room name</label>
   <input id="roomNameInput" type="text" maxlength="40" placeholder="Room name…">
+  <label class="checkRow"><input id="playerEvaluationEnabled" type="checkbox"> Allow evaluation for both players</label>
+  <div style="font-size:12px;color:#aaa">Spectators can show or hide evaluation independently. Analysis uses completed turns.</div>
   <label class="checkRow"><input id="clockEnabled" type="checkbox"> Chess clock</label>
   <div id="clockOptions" style="display:none">
     <label>Minutes per side<input id="clockMinutes" type="number" min="1" max="180" value="10"></label>
@@ -237,6 +248,11 @@
   </div>
 </div></div>
 
+<script src="/analysis/game.js"></script>
+<script src="/analysis/rules.js"></script>
+<script src="/notation.js"></script>
+<script src="/analysis-panel.js"></script>
+<script src="/room-analysis.js"></script>
 <script>
 // ---------- Constants ----------
 const PIECE_IMG = {
@@ -260,6 +276,9 @@ let playerMeta = [{displayName:null,connected:false},{displayName:null,connected
 let spectatorList = [];
 let clocks = null, clockRecvPerf = 0, timeControl = null, resultInfo = null;
 let loggedIn = false, myDisplayName = null, myUserId = null;
+const analysisPanel = window.ContactAnalysisPanel ? ContactAnalysisPanel.create({root:document.getElementById('analysisPanel'),bar:document.getElementById('analysisBar'),allowed:false}) : {setPosition(){},setAccess(){}};
+const roomAnalysis = window.ContactRoomAnalysis ? ContactRoomAnalysis.create({panel:analysisPanel,notice:document.getElementById('analysisNotice'),timingNote:document.getElementById('analysisTimingNote')}) : {update(){},clear(){}};
+function updateRoomAnalysis(){roomAnalysis.update(inRoom&&state&&state.roomCode===myRoomCode?state:null,{flipped:FLIP()});}
 
 // ---------- Auth check ----------
 async function checkAuth() {
@@ -306,6 +325,7 @@ function connect(){
     const m = JSON.parse(e.data);
     switch(m.t){
       case 'authRequired':
+        roomAnalysis.clear();
         loggedIn = false;
         renderLoginBar();
         document.getElementById('status').style.display='none';
@@ -331,9 +351,11 @@ function connect(){
         }
         if(m.state.roomCode && !inRoom) enterGameView();
         if(inRoom) render();
+        updateRoomAnalysis();
         maybeTurnFlash();
         break;
       case 'you':
+        roomAnalysis.clear();
         you = m.player;
         myRoomCode = m.roomCode || null;
         myRoomName = m.roomName || null;
@@ -382,6 +404,7 @@ function flash(t){
 
 // ---------- View switching ----------
 function enterLobbyView(){
+  roomAnalysis.clear();
   document.getElementById('lobby').style.display='block';
   document.getElementById('lobbyTopBar').style.display='flex';
   document.getElementById('game').style.display='none';
@@ -479,7 +502,8 @@ function renderLobby(rooms){
     const statusText = room.over ? 'Game over' : (room.players.filter(p=>p.displayName).length < 2 ? 'Waiting for player' : 'In progress');
     const tc = room.settings && room.settings.timeControl && room.settings.timeControl.enabled;
     const tcText = tc ? room.settings.timeControl.minutes + '+' + room.settings.timeControl.increment : 'no clock';
-    metaEl.textContent = room.code + ' · ' + playerNames + ' · ' + statusText + ' · ' + tcText + (room.spectatorCount ? ' · ' + room.spectatorCount + ' spectating' : '');
+    const evalText = room.settings && room.settings.evaluation && room.settings.evaluation.playersEnabled ? 'player eval on' : 'player eval off';
+    metaEl.textContent = room.code + ' · ' + playerNames + ' · ' + statusText + ' · ' + tcText + ' · ' + evalText + (room.spectatorCount ? ' · ' + room.spectatorCount + ' spectating' : '');
     info.appendChild(nameEl);
     info.appendChild(metaEl);
     const actions = document.createElement('div');
@@ -518,7 +542,8 @@ function confirmCreate() {
   const enabled = document.getElementById('clockEnabled').checked;
   const minutes = parseInt(document.getElementById('clockMinutes').value, 10) || 10;
   const increment = parseInt(document.getElementById('clockIncrement').value, 10) || 0;
-  send({ t: 'createRoom', name, settings: { timeControl: { enabled, minutes, increment } } });
+  const playersEnabled = document.getElementById('playerEvaluationEnabled').checked;
+  send({ t: 'createRoom', name, settings: { timeControl: { enabled, minutes, increment }, evaluation: { playersEnabled } } });
   document.getElementById('createModal').classList.add('hidden');
   document.getElementById('roomNameInput').value = '';
 }

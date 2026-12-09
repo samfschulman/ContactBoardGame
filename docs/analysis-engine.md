@@ -1,0 +1,234 @@
+# Contact analysis engine
+
+The analysis engine runs in a browser Web Worker. It searches sequences of
+complete player turns and displays a Black-positive advantage score in Kicker
+material units. Its selective search can identify winning continuations.
+
+## Try it locally
+
+The standalone analysis sandbox needs only Node.js (tested with v24.22.3):
+
+```sh
+node scripts/analysis-preview.js
+```
+
+Open `http://127.0.0.1:8787`. Choose a preset, edit a position, play both sides,
+step backward or forward through actions and turns, flip the board, and change thinking time. The
+sandbox binds to loopback only and does not use the multiplayer login flow. Set
+`ANALYSIS_PREVIEW_PORT` to change its port.
+
+The existing multiplayer app still starts with `npm start` and its normal OIDC
+configuration. The analysis panel is also integrated into that app. No new
+runtime dependencies were added. Analysis is advisory: only the server can
+change a multiplayer position.
+
+## Analysis board
+
+**Start Analysis Board** beside **Create Room** opens `/analysis-board.html`.
+The analysis board is also available from the login screen and needs no room or
+sign-in. Everything on this board stays in the browser.
+
+In **Edit** mode, use either color's piece palette to place or replace pieces on
+any square. Select existing pieces to move them freely or change their facing;
+use the eraser to remove pieces. There are no inventory limits. Choose the side
+to play and whether Black should use its reduced opening budget before playing.
+
+Presets include the original layout, the Git three-lancer layout, the wider
+three-lancer layout from the sketch, the earlier one-lancer trial with fast wings,
+and an empty board. Loading a preset or clearing the board starts a new position.
+
+**Play** mode follows the shared game rules for both sides. Back/forward history
+includes End Turn, rotations and captures. Playing a different action after going
+back replaces the abandoned continuation. Restart returns to the edited starting
+position; switching back to Edit lets you change the currently displayed position.
+
+The evaluation bar is always visible in **both modes** and updates after edits or
+play actions. It ignores a saved multiplayer "analysis off" preference without
+changing that preference. Multiplayer rooms retain their separate permissions and
+End Turn-only evaluation behavior.
+
+The thinking-time menu offers 0.5, 1, 3, 5, 10, 15 and 30 seconds, plus one minute.
+The engine deepens until the time budget expires or it reaches the 24-turn
+safety limit. A verified win on the current turn can finish the search early.
+Changing a position cancels the previous search immediately.
+
+### Notation and move history
+
+Coordinates follow White's perspective: `a1` is on White's home row, `i11` is
+the opposite corner, and coordinates stay fixed when the view flips. The piece
+letters are `S` (Sprinter), `K` (Kicker), `L` (Lancer), `C` (Crusher) and `B`
+(Blocker, also called Tackle). Moves use the destination, such as `Ke4`.
+Captures add `x`, such as `Lxe5`. If several eligible pieces can reach the same
+square, source file, source rank, or both disambiguate them using chess rules.
+Pieces that already moved or cannot legally perform that action do not count.
+
+Rotations identify the piece's current square and append `<` for counterclockwise,
+`>` for clockwise, or `V` for a half turn: `Ce3<`, `Ce3>`, `Ce3V`. These directions
+are relative to the piece's previous facing, regardless of the board view.
+
+Play history and engine suggestions use the same pure `public/notation.js` module.
+History includes End Turn as an explicit action so budgets and side changes can
+be reviewed along with piece actions.
+
+## Multiplayer evaluation controls
+
+The room creator can enable evaluation for both players using **Allow evaluation
+for both players**. It defaults to off. When off, both player seats receive no
+analysis snapshot and their analysis controls are unavailable. Spectators can
+always show or hide their own evaluation live, independently of the room setting
+and of other viewers. A permitted player's toggle is also a personal preference.
+Starting a new game in the room preserves its evaluation setting.
+
+The multiplayer panel analyzes the initial position, then only snapshots committed
+by **End Turn**. Moving, rotating, attacking and undoing do not change its input or
+restart its search. A spectator joining midway through a turn receives the same
+last committed position. Re-enabling a viewer's toggle uses the latest committed
+position. An actual game result cancels analysis and displays the winner or a
+neutral **Draw** immediately; this does not analyze an unfinished turn. The
+standalone sandbox intentionally analyzes partial turns to support experimentation.
+
+The setting controls this app's built-in evaluation. Game positions and the engine
+remain public; it cannot prevent a player from running a separate analysis tool.
+
+## Modules and responsibilities
+
+| Module | Responsibility |
+| --- | --- |
+| `game.js` | Existing piece definitions, legal movement/attacks, budgets and win conditions; shared Node/browser export. |
+| `engine/rules.js` | Canonical snapshots, immutable action transitions, legal action generation, exact win-in-one-turn detection and capture sequences. |
+| `engine/evaluate.js` | Turn-independent scoring based on objectives, distinct-piece approach distances, material, mobility, capture exposure and shield support. |
+| `engine/search.js` | Time-limited iterative deepening, alpha-beta search, defensive move ordering, and tactical search at the depth limit. |
+| `public/analysis-worker.js` | Worker message boundary and progress/result delivery. |
+| `public/analysis-panel.js` | UI controls, cancellation, stale-result rejection, score display, orientation and suggested lines. No playing rules. |
+| `public/analysis-panel.css` | Evaluation bar and panel styling. |
+| `room-analysis.js` | Server-side seat permissions and snapshots committed on End Turn. |
+| `public/room-analysis.js` | Authorized room payload adapter; keeps the live board separate from analysis input. |
+| `public/analysis-board-state.js` | Pure preset and free-edit operations; prepares a clean position for legal play. |
+| `public/analysis-board.html`, `.js`, `.css` | Analysis-board editor, legal play, navigation, history and responsive layout. |
+| `public/notation.js` | Fixed coordinates, action notation, legal disambiguation and suggested-line formatting. |
+| `scripts/analysis-preview.*` | Local sandbox for inspecting the same engine independently of rooms/authentication. |
+
+The server exposes the shared engine assets at `/analysis/`. The main browser
+page submits a new analysis when it receives a changed, authorized committed
+position. Chat, clocks, draw offers, player metadata and rotation-hover rendering
+do not launch duplicate searches.
+Starting a new search terminates the old Worker; request IDs provide an
+additional guard against stale updates after a move, undo or room change.
+
+## Rules and state contract
+
+Analysis reads canonical coordinates and player IDs: **0 is Black, 1 is White**.
+The browser's board flip affects presentation only. Snapshots include pieces,
+objectives, whose turn it is, first-turn flags, remaining move/rotation/attack
+budgets, already-moved IDs, and any authoritative game result.
+
+One search ply is a **complete player turn**, including the remainder of a
+partially played turn. Movement, rotation and attack may be ordered differently;
+optional actions can be skipped. A capture changes the attacker's square but
+does not itself consume a movement action. An already-used movement cannot be
+reopened by capturing. The coded Black opening budget remains one movement,
+one rotation **and an attack**, as requested. Objectives come from the current
+state, including custom setups.
+
+The search returns the deepest completed result and retains a legal suggestion
+if time expires before the first depth finishes. It checks for legal same-turn
+wins before pruning and screens generated turns for immediate winning replies.
+At the depth limit it searches a small sample of legal captures and extends
+objective threats to give the defender a turn to respond. Main-search candidates
+are beam-pruned, with priority given to distinct placements and safe defenses
+among generated turns. Large custom positions may complete less lookahead in the
+same thinking time.
+
+## Programmatic API
+
+```js
+const Game = require('./game');
+const Rules = require('./engine/rules');
+const Evaluation = require('./engine/evaluate');
+const Engine = require('./engine/search');
+
+const state = Game.freshState();
+const result = Engine.analyze(state, {
+  timeMs: 1000,
+  maxDepth: 4,
+  beamWidth: 10,
+  rootWidth: 6,
+  innerWidth: 4,
+}, progress => {
+  console.log(progress.completedDepth, progress.score);
+});
+
+console.log(result.score, result.bestTurn, result.pv);
+
+// Generated actions use the same message shape as the app.
+const next = Rules.applyAction(state, result.bestTurn[0]);
+```
+
+The browser UMD globals are `ContactGame`, `ContactRules`,
+`ContactEvaluation`, `ContactEngine` and `ContactAnalysisPanel`. `analyze()` is
+synchronous and should run in a Worker, rather than on the UI thread.
+
+`result` includes the Black-positive raw score, `completedDepth`, node and
+generated-action counts, elapsed time, whether the search was interrupted,
+selectivity metadata, `bestTurn`, and a principal variation (`pv`). When the
+line ends in a win, `winningLine` is the winning player ID and `winIn` counts
+that player's turns in the line. Each PV entry contains a player and an ordered
+action list. Winning actions stop immediately. Other searched turns explicitly
+end with `{t:'endTurn'}`.
+
+## Score interpretation and tuning
+
+The UI divides the raw score by ten, so a Kicker is worth 1.0 before positional
+adjustments. Positive values favor Black and negative values favor White
+regardless of board orientation. The static evaluator uses the same features
+for both players, independent of whose turn it is. Search accounts for the
+initiative and remaining legal actions.
+
+Actual finished games display the authoritative winner, including time losses,
+or a neutral draw accepted through the multiplayer draw-offer flow.
+A searched terminal result shows the winner and distance. A win on the current
+turn has a verified legal sequence. Longer lines use selective defenses and may
+change with deeper analysis.
+
+Evaluation weights and piece values live in the evaluation module. Search
+parameters live in the search module and its options. Terminal scores are
+reserved above the positional score range. Search prefers sooner wins and
+later losses.
+
+`ContactEvaluation.DEFAULT_WEIGHTS` and `DEFAULT_PIECE_VALUES` expose the frozen
+defaults. Override known finite values per analysis without changing the module:
+
+```js
+const tuned = Engine.analyze(state, {
+  timeMs: 1000,
+  evaluationOptions: {
+    weights: {objectives: 55, mobility: 0.08},
+    pieceValues: {crusher: 9},
+  },
+});
+```
+
+For programmatic experiments, `options.evaluator(state, evaluationOptions)` can
+replace the evaluator. It must be pure and return a finite score or an object
+with a finite `score`. The engine still assigns authoritative terminal scores
+and bounds nonterminal results. Function callbacks cannot be serialized through
+Worker messages; deploy a replacement evaluation module for a browser plugin,
+or send serializable `evaluationOptions` through the Worker adapter.
+
+## Validation
+
+Run all tests with:
+
+```sh
+node --test
+```
+
+Tests cover coded action budgets, shields, movement paths, captures before and
+after movement, configured objectives, terminal winner zero, immutable states,
+mid-turn search, legal suggested lines, opponent replies, time budgets,
+Node/browser export parity, UI cancellation and stale-result handling, and
+preview asset routes, room permissions, End Turn commitment, and agreed draws.
+Transport-isolated tests execute the actual multiplayer handlers without OIDC or
+network dependencies. Browser checks exercise both layouts, partial turns, undo,
+board flipping, analysis enable/disable and actual Worker results. Multiplayer
+OIDC authentication requires the deployment's existing account configuration.

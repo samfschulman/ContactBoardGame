@@ -2,7 +2,11 @@
   "name": "shield-offense",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "node server.js" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "analysis": "node scripts/analysis-preview.js"
+  },
   "dependencies": {
     "express": "^4.19.0",
     "express-session": "^1.18.0",
