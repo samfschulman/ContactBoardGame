@@ -1,8 +1,8 @@
-name: build-and-push
+name: build-and-push-engine
 
 on:
   push:
-    branches: [ engine ]
+    branches: [ Engine ]
     tags: [ 'v*' ]
 
 env:
