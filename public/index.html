@@ -133,6 +133,12 @@
 <h1>Contact</h1>
 <div id="status">Connecting…</div>
 
+<!-- LOGIN PROMPT (shown when not logged in) -->
+<div id="loginPrompt" style="display:none;text-align:center;margin-top:48px">
+  <div style="font-size:15px;margin-bottom:14px">Please log in to play.</div>
+  <div id="promptLogin" class="loginInline" style="justify-content:center"></div>
+</div>
+
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
   <div id="lobbyLogin" class="loginInline" style="justify-content:flex-end;margin-bottom:10px"></div>
@@ -271,7 +277,7 @@ function renderLoginBar() {
   const html = loggedIn
     ? '<span>Logged in as <span class="userName">' + myDisplayName + '</span></span> <a class="logoutLink">Log out</a>'
     : '<a class="loginLink" style="font-weight:600">Log in with SSO</a>';
-  for (const id of ['topBarLogin', 'lobbyLogin']) {
+  for (const id of ['topBarLogin', 'lobbyLogin', 'promptLogin']) {
     const el = document.getElementById(id);
     if (el) {
       el.innerHTML = html;
@@ -296,9 +302,12 @@ function connect(){
       case 'authRequired':
         loggedIn = false;
         renderLoginBar();
-        document.getElementById('status').textContent = 'Please log in to play.';
-        document.getElementById('lobby').style.display='block';   // show login line again
+        document.getElementById('status').style.display='none';
         document.getElementById('game').style.display='none';
+        document.getElementById('lobby').style.display='none';
+        document.getElementById('loginPrompt').style.display='block';
+        document.getElementById('overlay').classList.add('hidden');
+        document.getElementById('drawModal').classList.add('hidden');
         break;
       case 'state':
         state=m.state; options=null; rotateMode=false;
@@ -371,6 +380,9 @@ function enterLobbyView(){
   document.querySelector('h1').style.display='';
   document.getElementById('status').style.display='';
   if(loggedIn) document.getElementById('status').textContent='Connected.';
+  // render() won't run once we're out of the room, so dismiss modals here
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('drawModal').classList.add('hidden');
 }
 function enterGameView(){
   document.getElementById('lobby').style.display='none';
@@ -812,8 +824,8 @@ window.addEventListener('pointerdown', ensureAudio);
   if (loggedIn) {
     connect();
   } else {
-    document.getElementById('lobby').style.display='block';   // make the login line visible
-    document.getElementById('status').textContent = 'Please log in to play.';
+    document.getElementById('status').style.display='none';
+    document.getElementById('loginPrompt').style.display='block';
   }
 })();
 </script>
