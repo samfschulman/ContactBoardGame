@@ -1,3 +1,9 @@
+(function(root, factory){
+  if(typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ContactGame = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function(){
+'use strict';
+
 // ---------- Constants ----------
 const ROWS = 11;
 const COLS = 9;
@@ -170,10 +176,11 @@ function endTurn(s) {
   s.moved = [];
 }
 
-module.exports = {
+return {
   ROWS, COLS, OBJECTIVES, DR, DC, TYPES,
   inB, shieldDirs, occupied, pieceAt,
   moveOptions, attackOptions, checkWin,
   budgetFor, freshState, endTurn,
   DEFAULT_SETUP, validateSetup,
 };
+});

@@ -1,0 +1,105 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const Game = require('../game');
+const { createServer } = require('../scripts/analysis-preview');
+
+test('standalone preview serves its browser engine and setups without authentication', async t => {
+  const server = createServer();
+  await new Promise((resolve,reject) => {
+    server.once('error',reject);
+    server.listen(0,'127.0.0.1',resolve);
+  });
+  t.after(() => new Promise((resolve,reject) => server.close(error => error ? reject(error) : resolve())));
+  const base = 'http://127.0.0.1:'+server.address().port;
+  const get = route => fetch(base+route);
+
+  await t.test('preview HTML has the board, analysis controls and browser scripts', async () => {
+    const response=await get('/');
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('content-type'),/^text\/html/);
+    const html=await response.text();
+    for(const value of ['id="board"','id="bar"','id="panel"','id="setup"','id="flip"','id="rotate"','/analysis-panel.css','/analysis-panel.js','/analysis/game.js','/analysis/rules.js']) assert.ok(html.includes(value),value);
+    assert.match(html,/experimental|not a winning percentage/);
+  });
+
+  const assets=[
+    ['/analysis-panel.js','text/javascript'],
+    ['/analysis-panel.css','text/css'],
+    ['/analysis-worker.js','text/javascript'],
+    ['/analysis/game.js','text/javascript'],
+    ['/analysis/rules.js','text/javascript'],
+    ['/analysis/evaluate.js','text/javascript'],
+    ['/analysis/search.js','text/javascript'],
+    ['/pieces/lancer_black.png','image/png'],
+    ['/pieces/sprinter_white.png','image/png']
+  ];
+  const sources={};
+  for(const [route,type] of assets) await t.test('asset '+route, async () => {
+    const response=await get(route);
+    assert.equal(response.status,200,route);
+    assert.ok(response.headers.get('content-type').startsWith(type),route+' MIME');
+    assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    const data=new Uint8Array(await response.arrayBuffer());
+    assert.ok(data.length>0,route+' has content');
+    if(type==='text/javascript') sources[route]=new TextDecoder().decode(data);
+    if(type==='image/png') assert.deepEqual([...data.slice(0,8)],[137,80,78,71,13,10,26,10]);
+  });
+
+  await t.test('the exact served engine scripts load through browser globals', () => {
+    const context=vm.createContext({performance:{now:()=>0}});
+    for(const route of ['/analysis/game.js','/analysis/rules.js','/analysis/evaluate.js','/analysis/search.js']) vm.runInContext(sources[route],context,{filename:route});
+    assert.equal(typeof context.ContactGame.freshState,'function');
+    assert.equal(typeof context.ContactRules.actions,'function');
+    assert.equal(typeof context.ContactEvaluation.evaluate,'function');
+    assert.equal(typeof context.ContactEngine.analyze,'function');
+    const state=context.ContactGame.freshState();
+    const result=context.ContactEvaluation.evaluate(state);
+    assert.ok(Number.isFinite(result.score));
+    assert.ok(context.ContactRules.actions(state).length>0);
+    for(const dependency of ['/analysis/game.js','/analysis/rules.js','/analysis/evaluate.js','/analysis/search.js']) assert.ok(sources['/analysis-worker.js'].includes(dependency));
+  });
+
+  for(const name of ['original','new']) await t.test('setup '+name+' produces the repository layout and a fresh turn budget', async () => {
+    const response=await get('/preview/setup?name='+name);
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('content-type'),/^application\/json/);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    const actual=await response.json();
+    const setup=JSON.parse(fs.readFileSync(path.join(__dirname,'..',name+'_setup.json'),'utf8'));
+    assert.deepEqual(actual,Game.freshState(setup));
+    assert.equal(actual.turn,0);
+    // The repository's authoritative opening grants an attack as well.
+    assert.deepEqual(actual.budget,{moves:1,rotate:true,attack:true});
+    assert.equal(actual.pieces.length,24);
+  });
+
+  await t.test('unknown, inherited-property setup names and private files are rejected without crashing', async () => {
+    for(const name of ['missing','constructor','__proto__','toString']) {
+      const response=await get('/preview/setup?name='+encodeURIComponent(name));
+      assert.equal(response.status,404,name);
+      await response.text();
+    }
+    for(const route of ['/not-found','/server.js','/auth.js','/..%2fpackage.json','/analysis/unknown.js']) {
+      const response=await get(route);
+      assert.equal(response.status,404,route);
+      await response.text();
+    }
+    assert.equal((await get('/')).status,200,'server remains available');
+  });
+
+  await t.test('unsupported methods and malformed URI encodings have bounded responses', async () => {
+    const post=await fetch(base+'/preview/setup?name=original',{method:'POST',body:'{}'});
+    assert.equal(post.status,405);
+    await post.text();
+    const malformed=await get('/bad%ZZ');
+    assert.equal(malformed.status,400);
+    await malformed.text();
+    assert.equal((await get('/preview/setup?name=original')).status,200);
+  });
+});

@@ -6,6 +6,8 @@ const { EventEmitter } = require('events');
 const session = require('express-session');
 const { WebSocketServer } = require('ws');
 const G = require('./game');
+const Rules = require('./engine/rules');
+const RoomAnalysis = require('./room-analysis');
 const { RoomManager } = require('./rooms');
 const { initAuth, authMiddleware, loginHandler, callbackHandler, logoutHandler, meHandler } = require('./auth');
 
@@ -59,6 +61,8 @@ app.get('/auth/logout', logoutHandler);
 app.get('/auth/me',     meHandler);
 
 // ---------- Static files ----------
+app.get('/analysis/game.js', (req, res) => res.sendFile(path.join(__dirname, 'game.js')));
+app.use('/analysis', express.static(path.join(__dirname, 'engine')));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (req, res) => res.send('ok'));
 
@@ -68,7 +72,10 @@ function parseSettings(raw) {
   const tc = (s.timeControl && typeof s.timeControl === 'object') ? s.timeControl : {};
   const minutes = Math.min(180, Math.max(1, parseInt(tc.minutes, 10) || 10));
   const increment = Math.min(30, Math.max(0, parseInt(tc.increment, 10) || 0));
-  return { timeControl: { enabled: !!tc.enabled, minutes, increment } };
+  return {
+    timeControl: { enabled: !!tc.enabled, minutes, increment },
+    evaluation: RoomAnalysis.parseEvaluationSettings(s.evaluation),
+  };
 }
 function clockConfig(room) {
   return (room.settings && room.settings.timeControl && room.settings.timeControl.enabled)
@@ -195,6 +202,7 @@ function handleWsConnection(ws, req) {
       const room = rooms.create(name, c.userId, c.displayName, state);
       if (!room) return pub(ws, { t: 'msg', text: 'Could not create room.' });
       room.settings = parseSettings(m.settings);
+      RoomAnalysis.initialize(room);
       initClocks(room);
       c.roomCode = room.code;
       c.seatIndex = 0;
@@ -290,6 +298,7 @@ function handleWsConnection(ws, req) {
       if (!room) return;
       room.state = G.freshState(loadSetup());
       room.hist = [];
+      RoomAnalysis.initialize(room);
       initClocks(room);
       room.drawOffer = null;
       pubRoomState(c.roomCode);
@@ -390,9 +399,7 @@ function handleWsConnection(ws, req) {
         if (state.moved.includes(pc.id)) return note(c, 'That piece already moved this turn.');
         if (!G.moveOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal move.');
         room.hist.push(cloneState());
-        pc.r = m.r; pc.c = m.c;
-        state.moved.push(pc.id); state.budget.moves--;
-        G.checkWin(state);
+        room.state = Rules.applyAction(state, m, { validate:false });
         pubRoomState(c.roomCode);
         break;
       }
@@ -402,10 +409,7 @@ function handleWsConnection(ws, req) {
         if (!state.budget.attack) return note(c, 'Attack already used this turn.');
         if (!G.attackOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal attack.');
         room.hist.push(cloneState());
-        G.pieceAt(state, m.r, m.c).removed = true;
-        pc.r = m.r; pc.c = m.c;
-        state.budget.attack = false;
-        G.checkWin(state);
+        room.state = Rules.applyAction(state, m, { validate:false });
         pubRoomState(c.roomCode);
         break;
       }
@@ -414,8 +418,7 @@ function handleWsConnection(ws, req) {
         if (!pc || pc.owner !== p || pc.removed) return note(c, 'Bad piece.');
         if (!state.budget.rotate) return note(c, 'Rotation already used this turn.');
         room.hist.push(cloneState());
-        pc.facing = ((m.dir % 4) + 4) % 4;
-        state.budget.rotate = false;
+        room.state = Rules.applyAction(state, m, { validate:false });
         pubRoomState(c.roomCode);
         break;
       }
@@ -430,8 +433,9 @@ function handleWsConnection(ws, req) {
         if (cfg && room.clocks && cfg.increment > 0) {
           room.clocks.times[state.turn] += cfg.increment * 1000;   // finisher's clock
         }
-        G.endTurn(state);
+        room.state = Rules.applyAction(state, m, { validate:false });
         room.hist = [];
+        RoomAnalysis.commit(room);
         pubRoomState(c.roomCode);
         break;
       }
@@ -467,9 +471,7 @@ function pubRoomState(code, withHistory) {
   const spectators = room.spectators.map(s => ({
     displayName: s.displayName, userId: s.userId,
   }));
-  pubRoom(code, {
-    t: 'state',
-    state: Object.assign({}, room.state, {
+  const state = Object.assign({}, room.state, {
       players,
       spectators,
       canUndo: room.hist.length > 0,
@@ -478,10 +480,19 @@ function pubRoomState(code, withHistory) {
       ownerUserId: room.ownerUserId,
       clocks: room.clocks,
       timeControl: clockConfig(room),
+      evaluationSettings: RoomAnalysis.parseEvaluationSettings(room.settings && room.settings.evaluation),
       drawOffer: room.drawOffer,
       ...(withHistory ? { chatHistory: room.chatHistory } : {}),
-    }),
   });
+  for (const ws of wss.clients) {
+    const connection = ws._conn;
+    if (connection && connection.roomCode === code && ws.readyState === 1) {
+      pub(ws, {
+        t:'state',
+        state:Object.assign({}, state, {analysis:RoomAnalysis.perViewer(room, connection)}),
+      });
+    }
+  }
 }
 function note(conn, text) { pub(conn.ws, { t: 'msg', text }); }
 function pubLobby() {
