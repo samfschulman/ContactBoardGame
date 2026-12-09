@@ -24,6 +24,7 @@ class Room {
     this.spectators = [];      // [{ userId, displayName }]
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
+    this.disbandTimer = null;    // pending disband after last player disconnects
   }
 }
 
@@ -95,6 +96,7 @@ class RoomManager {
   destroy(code) {
     const room = this.rooms.get(code);
     if (!room) return null;
+    if (room.disbandTimer) { clearTimeout(room.disbandTimer); room.disbandTimer = null; }
     for (let i = 0; i < 2; i++) {
       if (room.seats[i].userId) this.userRooms.delete(room.seats[i].userId);
     }
@@ -118,6 +120,7 @@ class RoomManager {
     for (let i = 0; i < 2; i++) {
       if (room.seats[i].userId === userId) room.seats[i].connected = true;
     }
+    if (room.disbandTimer) { clearTimeout(room.disbandTimer); room.disbandTimer = null; }
     room.lastActivity = Date.now();
   }
 

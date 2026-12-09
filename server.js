@@ -490,6 +490,27 @@ function pubLobby() {
   }
 }
 
+// When the last connected player leaves, hold the room open briefly so they
+// (or their opponent) can reconnect before it is disbanded.
+const DISBAND_GRACE_MS = 15000;
+
+function scheduleDisband(room) {
+  if (room.disbandTimer) return;                     // already counting down
+  room.disbandTimer = setTimeout(() => {
+    room.disbandTimer = null;
+    if (rooms.get(room.code) !== room) return;       // destroyed meanwhile (or code reused)
+    const code = room.code;
+    for (const conn of allConns()) {
+      if (conn.roomCode === code) {
+        conn.roomCode = null; conn.isPlayer = false; conn.seatIndex = -1;
+        pub(conn.ws, { t: 'you', player: null, roomCode: null });
+      }
+    }
+    rooms.destroy(code);
+    pubLobby();
+  }, DISBAND_GRACE_MS);
+}
+
 function cleanupConn(ws) {
   const c = ws._conn;
   if (!c) return;
@@ -500,23 +521,16 @@ function cleanupConn(ws) {
 
       const hasConnectedPlayer = room.seats.some(s => s.userId && s.connected);
       if (!hasConnectedPlayer) {
-        for (const conn of allConns()) {
-          if (conn.roomCode === c.roomCode) {
-            conn.roomCode = null; conn.isPlayer = false; conn.seatIndex = -1;
-            pub(conn.ws, { t: 'you', player: null, roomCode: null });
-          }
-        }
-        rooms.destroy(c.roomCode);
-        pubLobby();
-        return;
+        scheduleDisband(room);
+        pubRoom(c.roomCode, { t: 'msg', text: 'Room closes in ' + (DISBAND_GRACE_MS / 1000) + ' seconds unless a player reconnects.' });
+      } else {
+        pubRoom(c.roomCode, {
+          t: 'playerDisconnected',
+          userId: c.userId,
+          displayName: c.displayName,
+        });
+        pubRoomState(c.roomCode);
       }
-
-      pubRoom(c.roomCode, {
-        t: 'playerDisconnected',
-        userId: c.userId,
-        displayName: c.displayName,
-      });
-      pubRoomState(c.roomCode);
     }
   }
   pubLobby();
