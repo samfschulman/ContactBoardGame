@@ -9,14 +9,13 @@ function fixture(pieces,objectives) {
   return Object.assign(G.freshState({pieces,objectives}),{firstTurn:[false,false],budget:{moves:2,rotate:true,attack:true}});
 }
 
-test('exported defaults preserve the established unconfigured evaluation',()=>{
-  assert.deepEqual(E.DEFAULT_WEIGHTS,{objectives:48,proximity:5,mobility:0.065,safety:1.45,support:14,material:1});
-  assert.deepEqual(E.DEFAULT_PIECE_VALUES,{kicker:7.25,sprinter:8.75,lancer:8.5,blocker:7,crusher:8.25});
+test('evaluation uses exported defaults and a kicker as one displayed material unit',()=>{
   assert.equal(Object.isFrozen(E.DEFAULT_WEIGHTS),true);
   assert.equal(Object.isFrozen(E.DEFAULT_PIECE_VALUES),true);
-  const state=fixture([p(0,'kicker',0,0),p(1,'blocker',10,8)],[[5,4]]);
+  const state=fixture([p(0,'kicker',0,0),p(1,'kicker',10,8)],[[5,4]]);
   const implicit=E.evaluate(state);
-  assert.ok(Math.abs(implicit.score-20.445)<1e-9);
+  assert.equal(implicit.breakdown.black.material,10);
+  assert.equal(implicit.score,0);
   assert.deepEqual(E.evaluate(state,{weights:E.DEFAULT_WEIGHTS,pieceValues:E.DEFAULT_PIECE_VALUES}),implicit);
   assert.equal(E.evaluate(G.freshState()).score,0);
 });
@@ -24,13 +23,52 @@ test('exported defaults preserve the established unconfigured evaluation',()=>{
 test('individual finite weight and piece value overrides affect their features',()=>{
   const state=fixture([p(0,'crusher',5,4),p(0,'blocker',6,4),p(1,'kicker',0,0)],[[5,4]]);
   const normal=E.evaluate(state).score;
-  assert.ok(Math.abs(E.evaluate(state,{weights:{objectives:58}}).score-normal-10)<1e-9);
-  assert.ok(Math.abs(E.evaluate(state,{weights:{support:21}}).score-normal-7)<1e-9);
-  assert.ok(Math.abs(E.evaluate(state,{pieceValues:{crusher:20}}).score-normal-11.75)<1e-9);
+  const {objectives,support}=E.DEFAULT_WEIGHTS;
+  const {crusher}=E.DEFAULT_PIECE_VALUES;
+  assert.ok(Math.abs(E.evaluate(state,{weights:{objectives:objectives+10}}).score-normal-10)<1e-9);
+  assert.ok(Math.abs(E.evaluate(state,{weights:{support:support+7}}).score-normal-7)<1e-9);
+  assert.ok(Math.abs(E.evaluate(state,{pieceValues:{crusher:crusher+5}}).score-normal-5)<1e-9);
   const zero=Object.fromEntries(Object.keys(E.DEFAULT_WEIGHTS).map(k=>[k,0]));
   assert.equal(E.evaluate(state,{weights:zero}).score,0);
-  assert.equal(E.DEFAULT_WEIGHTS.objectives,48);
-  assert.equal(E.DEFAULT_PIECE_VALUES.crusher,8.25);
+  assert.equal(E.DEFAULT_WEIGHTS.objectives,objectives);
+  assert.equal(E.DEFAULT_PIECE_VALUES.crusher,crusher);
+});
+
+test('static scores stay the same when ending a turn or changing its remaining actions',()=>{
+  const state=fixture([
+    p(0,'kicker',5,4),p(0,'sprinter',4,2),p(0,'blocker',9,8),
+    p(1,'lancer',5,3,1),p(1,'crusher',5,7,0),
+  ],G.OBJECTIVES);
+  const spent={...state,budget:{moves:0,rotate:false,attack:false},moved:[0,1]};
+  const afterPass=R.applyAction(spent,{t:'endTurn'});
+  for(const fast of [false,true]){
+    assert.deepEqual(E.evaluate(spent,{fast}),E.evaluate(state,{fast}));
+    assert.deepEqual(E.evaluate(afterPass,{fast}),E.evaluate(state,{fast}));
+  }
+});
+
+test('a threatened objective holder is stronger when its shield faces the attacker',()=>{
+  const exposed=fixture([
+    p(0,'kicker',5,4,0),p(0,'blocker',6,8),p(0,'lancer',8,1),
+    p(1,'lancer',5,3,1),p(1,'sprinter',1,7),p(1,'kicker',2,1),
+  ],G.OBJECTIVES);
+  const defended=R.applyAction(exposed,{t:'rotate',id:0,dir:3});
+  for(const fast of [false,true]){
+    const before=E.evaluate(exposed,{fast});
+    const after=E.evaluate(defended,{fast});
+    assert.ok(after.breakdown.black.safety>before.breakdown.black.safety);
+    assert.ok(after.score>before.score);
+  }
+});
+
+test('approach evaluation needs a distinct available piece for every unclaimed goal',()=>{
+  const near=fixture([
+    p(0,'sprinter',5,4),p(0,'sprinter',5,7),p(1,'kicker',1,1),
+  ],[[5,3],[5,5]]);
+  const far=fixture([
+    p(0,'sprinter',5,4),p(0,'sprinter',10,8),p(1,'kicker',1,1),
+  ],[[5,3],[5,5]]);
+  assert.ok(E.evaluate(near).breakdown.black.proximity>E.evaluate(far).breakdown.black.proximity);
 });
 
 test('nonfinite, nonnumeric, and unknown overrides retain defaults',()=>{

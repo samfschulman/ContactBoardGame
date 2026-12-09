@@ -1,9 +1,8 @@
 # Contact analysis engine
 
-The analysis engine follows the rules implemented in this repository. It runs in
-a browser Web Worker, searches sequences of complete player turns and displays
-an experimental Black-positive advantage score. It is a selective search, not an
-exhaustive solver or a calibrated winning-probability model.
+The analysis engine runs in a browser Web Worker. It searches sequences of
+complete player turns and displays a Black-positive advantage score in Kicker
+material units. Its selective search can identify winning continuations.
 
 ## Try it locally
 
@@ -49,10 +48,9 @@ changing that preference. Multiplayer rooms retain their separate permissions an
 End Turn-only evaluation behavior.
 
 The thinking-time menu offers 0.5, 1, 3, 5, 10, 15 and 30 seconds, plus one minute.
-Choices of 10 seconds or longer allow up to eight turns of lookahead; shorter
-choices retain the four-turn limit. These are time/depth limits, so an analysis
-can finish early when it reaches its depth limit. Changing a position cancels the
-previous search immediately, including a minute-long search.
+The engine deepens until the time budget expires or it reaches the 24-turn
+safety limit. A verified win on the current turn can finish the search early.
+Changing a position cancels the previous search immediately.
 
 ### Notation and move history
 
@@ -97,9 +95,9 @@ remain public; it cannot prevent a player from running a separate analysis tool.
 | Module | Responsibility |
 | --- | --- |
 | `game.js` | Existing piece definitions, legal movement/attacks, budgets and win conditions; shared Node/browser export. |
-| `engine/rules.js` | Canonical snapshots, immutable action transitions, legal action generation, complete state keys. The server and search share these transitions. |
-| `engine/evaluate.js` | Deterministic scoring: objectives, distinct-piece approach distances, material, mobility, capture exposure and support. |
-| `engine/search.js` | Time-limited iterative deepening, complete-turn candidate generation, alpha-beta search and caches. |
+| `engine/rules.js` | Canonical snapshots, immutable action transitions, legal action generation, exact win-in-one-turn detection and capture sequences. |
+| `engine/evaluate.js` | Turn-independent scoring based on objectives, distinct-piece approach distances, material, mobility, capture exposure and shield support. |
+| `engine/search.js` | Time-limited iterative deepening, alpha-beta search, defensive move ordering, and tactical search at the depth limit. |
 | `public/analysis-worker.js` | Worker message boundary and progress/result delivery. |
 | `public/analysis-panel.js` | UI controls, cancellation, stale-result rejection, score display, orientation and suggested lines. No playing rules. |
 | `public/analysis-panel.css` | Evaluation bar and panel styling. |
@@ -132,12 +130,14 @@ reopened by capturing. The coded Black opening budget remains one movement,
 one rotation **and an attack**, as requested. Objectives come from the current
 state, including custom setups.
 
-The search retains an end-turn fallback, evaluates successive completed depths,
-and returns the deepest fully completed result when its time budget expires.
-Partial deeper results do not overwrite completed results. Candidate turns are
-beam-pruned before alpha-beta search, so displayed depth does not imply every
-legal action sequence was examined. Large custom positions may complete less
-lookahead in the same thinking time.
+The search returns the deepest completed result and retains a legal suggestion
+if time expires before the first depth finishes. It checks for legal same-turn
+wins before pruning and screens generated turns for immediate winning replies.
+At the depth limit it searches a small sample of legal captures and extends
+objective threats to give the defender a turn to respond. Main-search candidates
+are beam-pruned, with priority given to distinct placements and safe defenses
+among generated turns. Large custom positions may complete less lookahead in the
+same thinking time.
 
 ## Programmatic API
 
@@ -170,27 +170,30 @@ synchronous and should run in a Worker, rather than on the UI thread.
 
 `result` includes the Black-positive raw score, `completedDepth`, node and
 generated-action counts, elapsed time, whether the search was interrupted,
-selectivity metadata, `bestTurn`, and a principal variation (`pv`). Each PV entry
-contains a player and an ordered action list. Winning actions stop immediately;
-other searched turns explicitly end with `{t:'endTurn'}`.
+selectivity metadata, `bestTurn`, and a principal variation (`pv`). When the
+line ends in a win, `winningLine` is the winning player ID and `winIn` counts
+that player's turns in the line. Each PV entry contains a player and an ordered
+action list. Winning actions stop immediately. Other searched turns explicitly
+end with `{t:'endTurn'}`.
 
 ## Score interpretation and tuning
 
-The UI divides the evaluator's raw score by ten for readability. Positive values
-favor Black and negative values favor White regardless of board orientation.
-The bar is a smooth visualization of that score, **not a winning percentage**.
-Its scale is arbitrary and is not a chess centipawn or a proven exchange value.
+The UI divides the raw score by ten, so a Kicker is worth 1.0 before positional
+adjustments. Positive values favor Black and negative values favor White
+regardless of board orientation. The static evaluator uses the same features
+for both players, independent of whose turn it is. Search accounts for the
+initiative and remaining legal actions.
 
 Actual finished games display the authoritative winner, including time losses,
 or a neutral draw accepted through the multiplayer draw-offer flow.
-A terminal result in a searched continuation is labeled a **winning line**;
-selective search does not establish that it is forced against every defense.
+A searched terminal result shows the winner and distance. A win on the current
+turn has a verified legal sequence. Longer lines use selective defenses and may
+change with deeper analysis.
 
 Evaluation weights and piece values live in the evaluation module. Search
-parameters live in the search module/options. The Worker and UI do not need to
-change when the evaluator is improved. Keep terminal wins strictly above any
-nonterminal score. The current distance and exposure features are heuristics;
-complete-turn search resolves the action sequences actually explored.
+parameters live in the search module and its options. Terminal scores are
+reserved above the positional score range. Search prefers sooner wins and
+later losses.
 
 `ContactEvaluation.DEFAULT_WEIGHTS` and `DEFAULT_PIECE_VALUES` expose the frozen
 defaults. Override known finite values per analysis without changing the module:

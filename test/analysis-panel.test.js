@@ -89,7 +89,7 @@ test('always-enabled analysis stays visible despite a saved off preference and c
   assert.equal(f.workers[0].terminated,true);
 });
 
-test('longer thinking options persist up to one minute and request deeper lookahead', async t => {
+test('longer thinking options persist up to one minute and set the search time budget', async t => {
   const saved=new Map([['contact.analysis.time','60000']]);
   const storage={getItem:key=>saved.get(key),setItem(key,value){saved.set(key,value);}};
   const f=fixture(t,{storage});
@@ -98,7 +98,7 @@ test('longer thinking options persist up to one minute and request deeper lookah
   assert.deepEqual(Panel.THINK_TIMES,[500,1000,3000,5000,10000,15000,30000,60000]);
   assert.equal(f.control('time').value,'60000');
   assert.equal(f.workers[0].messages[0].options.timeMs,60000);
-  assert.equal(f.workers[0].messages[0].options.maxDepth,8);
+  assert.equal(f.workers[0].messages[0].options.maxDepth,undefined);
   assert.match(f.root.innerHTML,/<option value="60000">1 min<\/option>/);
   f.control('time').value='15000';f.control('time').dispatch('change');
   await flush();
@@ -235,10 +235,10 @@ test('a future selective winning line is not displayed as an already-finished ga
   const f = fixture(t);
   f.panel.setPosition(Game.freshState());
   await flush();
-  f.workers[0].reply('result', {score:100000, winningLine:0, completedDepth:3, pv:[]});
-  assert.equal(f.control('score').textContent, 'Black winning line');
+  f.workers[0].reply('result', {score:99998, winningLine:0, winIn:2, completedDepth:3, pv:[]});
+  assert.equal(f.control('score').textContent, 'Black winning line in 2');
   assert.equal(f.control('status').textContent, '3 turns searched');
-  assert.equal(f.bar.getAttribute('aria-valuetext'), 'Black strongly favored');
+  assert.equal(f.bar.getAttribute('aria-valuetext'), 'Black winning line in 2 turns');
   assert.ok(+f.black.style.flexGrow < 1);
   assert.ok(+f.black.style.flexGrow > 0.9);
 });

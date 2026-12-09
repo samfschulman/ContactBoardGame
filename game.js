@@ -99,37 +99,54 @@ function pieceAt(s, r, c) {
   return s.pieces.find(p => !p.removed && p.r === r && p.c === c);
 }
 
-function moveOptions(s, piece) {
+const SQUARES = ROWS * COLS;
+const neighbors = Array.from({length: SQUARES}, (_, square) => {
+  const r = Math.floor(square / COLS);
+  const c = square % COLS;
+  return DR.flatMap((dr, d) => {
+    const nr = r + dr, nc = c + DC[d];
+    return inB(nr, nc) ? [nr * COLS + nc] : [];
+  });
+});
+
+function movementBoard(s) {
+  const board = new Array(SQUARES);
+  for (const p of s.pieces) {
+    if (!p.removed) board[p.r * COLS + p.c] = p;
+  }
+  return board;
+}
+
+function moveOptions(s, piece, board = movementBoard(s)) {
   const pips = TYPES[piece.type].pips;
-  const occ = occupied(s);
+  const start = piece.r * COLS + piece.c;
+  const queue = [start];
+  const seen = new Uint8Array(SQUARES);
+  seen[start] = 1;
   const out = [];
-  const seen = new Set(piece.r + ',' + piece.c);
-  const stack = [[piece.r, piece.c, 0]];
-  while (stack.length) {
-    const [r, c, steps] = stack.pop();
-    if (steps >= pips) continue;
-    for (let d = 0; d < 4; d++) {
-      const nr = r + DR[d];
-      const nc = c + DC[d];
-      if (!inB(nr, nc) || occ.has(nr + ',' + nc)) continue;
-      const k = nr + ',' + nc;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      out.push([nr, nc]);
-      stack.push([nr, nc, steps + 1]);
+  let head = 0;
+  for (let steps = 0; steps < pips && head < queue.length; steps++) {
+    const end = queue.length;
+    while (head < end) {
+      for (const target of neighbors[queue[head++]]) {
+        if (seen[target] || board[target]) continue;
+        seen[target] = 1;
+        out.push([Math.floor(target / COLS), target % COLS]);
+        queue.push(target);
+      }
     }
   }
   return out;
 }
 
-function attackOptions(s, piece) {
+function attackOptions(s, piece, board = movementBoard(s)) {
   const out = [];
   const myShields = shieldDirs(piece);
   for (let d = 0; d < 4; d++) {
     const nr = piece.r + DR[d];
     const nc = piece.c + DC[d];
     if (!inB(nr, nc)) continue;
-    const def = pieceAt(s, nr, nc);
+    const def = board[nr * COLS + nc];
     if (!def || def.owner === piece.owner) continue;
     if (!myShields.includes(d)) continue;
     if (shieldDirs(def).includes((d + 2) % 4)) continue;
@@ -179,7 +196,7 @@ function endTurn(s) {
 return {
   ROWS, COLS, OBJECTIVES, DR, DC, TYPES,
   inB, shieldDirs, occupied, pieceAt,
-  moveOptions, attackOptions, checkWin,
+  movementBoard, moveOptions, attackOptions, checkWin,
   budgetFor, freshState, endTurn,
   DEFAULT_SETUP, validateSetup,
 };

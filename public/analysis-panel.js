@@ -51,13 +51,13 @@
       controls.suggestion.hidden=hidden;controls.details.hidden=hidden;
       bar.dataset.disabled=String(hidden);
     }
-    function setBar(score, terminal) {
+    function setBar(score, terminal, description = advantageText(score)) {
       let share=0.5 + 0.48*Math.tanh(score/80);
       if(terminal!==undefined&&terminal!==null)share=terminal===0?1:0;
       blackFill.style.flexGrow=String(share);whiteFill.style.flexGrow=String(1-share);
       bar.dataset.flipped=String(flipped);
       bar.setAttribute('aria-valuenow',String(Math.max(-20,Math.min(20,score/10))));
-      bar.setAttribute('aria-valuetext',terminal!==undefined&&terminal!==null?(terminal===0?'Black':'White')+' wins':advantageText(score));
+      bar.setAttribute('aria-valuetext',terminal!==undefined&&terminal!==null?(terminal===0?'Black':'White')+' wins':description);
     }
     function stop() {
       if(timer!==null){clearTimeout(timer);timer=null;}
@@ -70,17 +70,20 @@
       const pv=result && result.pv && result.pv.length ? result.pv : result && result.bestTurn && result.bestTurn.length ? [{player:state.turn,actions:result.bestTurn}] : [];
       const lines=state?formatLine(pv,state,flipped):[];
       controls.suggestion.textContent=lines.length?'Suggested: '+lines[0].text:'';
-      for(const line of lines.slice(0,4)){const li=doc.createElement('li');li.textContent=(line.player===0?'Black: ':'White: ')+line.text;controls.line.appendChild(li);}
+      for(const line of lines){const li=doc.createElement('li');li.textContent=(line.player===0?'Black: ':'White: ')+line.text;controls.line.appendChild(li);}
     }
     function display(update, complete) {
       if(!allowed||!enabled||!update || !Number.isFinite(update.score))return;
       result=update;
-      controls.score.textContent=update.winningLine===0||update.winningLine===1 ? (update.winningLine===0?'Black':'White')+' winning line' : (update.score>0?'+':'')+(update.score/10).toFixed(1);
-      controls.score.title=advantageText(update.score);
+      const winningLine=update.winningLine===0||update.winningLine===1;
+      const winner=update.winningLine===0?'Black':'White';
+      const winText=winningLine ? winner+' winning line'+(update.winIn ? ' in '+update.winIn : '') : '';
+      controls.score.textContent=winText || (update.score>0?'+':'')+(update.score/10).toFixed(1);
+      controls.score.title=winningLine && update.winIn ? winText+(update.winIn===1?' turn':' turns') : advantageText(update.score);
       const depth=update.completedDepth===undefined?(update.depth||0):update.completedDepth;
       controls.status.textContent=(depth?depth+' turn'+(depth===1?'':'s')+' searched':'Static estimate')+(complete?'':' · thinking…');
       controls.status.classList.remove('analysis-error');
-      setBar(update.score,null);showLine();
+      setBar(update.score,null,controls.score.title);showLine();
     }
     function refresh() {
       stop();result=null;controls.line.replaceChildren();controls.suggestion.textContent='';
@@ -107,7 +110,7 @@
             else if(msg.type==='error'){controls.status.textContent=msg.error||'Analysis unavailable';controls.status.classList.add('analysis-error');}
           };
           worker.onerror=()=>{if(id===requestId&&allowed&&enabled){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}};
-          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs,maxDepth:timeMs>=10000?8:4,beamWidth:10,rootWidth:6,innerWidth:4}});
+          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs}});
         } catch(error){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}
       },delay);
     }

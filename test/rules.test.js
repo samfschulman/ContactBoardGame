@@ -84,6 +84,37 @@ test('custom objectives and winner zero are preserved, with immediate move wins'
   assert.throws(()=>R.applyAction(n,{t:'endTurn'}),/Game is over/);
 });
 
+test('an exact winning turn can attack, move the attacker, then refill its objective',()=>{
+  const s=state([
+    piece(0,'kicker',5,3),piece(0,'kicker',6,3),piece(0,'blocker',5,7),piece(1,'kicker',5,4)
+  ],{objectives:[[5,4],[5,6],[5,7]],budget:{moves:2,rotate:true,attack:true}});
+  const before=JSON.stringify(s);
+  const line=R.findWinningTurn(s);
+  assert.deepEqual(line,[
+    {t:'rotate',id:0,dir:1},
+    {t:'attack',id:0,r:5,c:4},
+    {t:'move',id:0,r:5,c:6},
+    {t:'move',id:1,r:5,c:4},
+  ]);
+  assert.equal(line.reduce((position,action)=>R.applyAction(position,action),s).winner,0);
+  assert.equal(JSON.stringify(s),before);
+  for(const spent of [{attack:false},{rotate:false},{moves:1}]){
+    assert.equal(R.findWinningTurn({...s,budget:{...s.budget,...spent}}),null);
+  }
+});
+
+test('an exact winning turn checks blocked paths and cannot reuse a spent mover',()=>{
+  const s=state([
+    piece(0,'kicker',5,2),piece(0,'blocker',5,3),piece(0,'blocker',5,7)
+  ],{objectives:[[5,3],[5,4],[5,7]],budget:{moves:2,rotate:false,attack:false}});
+  assert.equal(R.findWinningTurn({...s,budget:{...s.budget,moves:1}}),null);
+  const line=R.findWinningTurn(s);
+  assert.deepEqual(line,[{t:'move',id:1,r:5,c:4},{t:'move',id:0,r:5,c:3}]);
+  const partial=R.applyAction(s,line[0]);
+  assert.deepEqual(R.findWinningTurn(partial),[line[1]]);
+  assert.equal(R.findWinningTurn({...partial,moved:[...partial.moved,0]}),null);
+});
+
 test('snapshot excludes network metadata and detaches pieces, objectives and turn context',()=>{
   const s=G.freshState();s.roomCode='SECRET';s.chatHistory=['hello'];
   const n=R.snapshot(s);assert.equal(n.roomCode,undefined);assert.equal(n.chatHistory,undefined);

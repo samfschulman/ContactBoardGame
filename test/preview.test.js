@@ -78,6 +78,32 @@ test('standalone preview serves its browser engine and setups without authentica
     for(const dependency of ['/analysis/game.js','/analysis/rules.js','/analysis/evaluate.js','/analysis/search.js']) assert.ok(sources['/analysis-worker.js'].includes(dependency));
   });
 
+  await t.test('the served worker reports the winner and distance for a winning reply', () => {
+    const messages=[];
+    const context=vm.createContext({
+      performance:{now:()=>0},
+      self:{postMessage:message=>messages.push(message)},
+      importScripts:(...routes)=>{
+        for(const route of routes) vm.runInContext(sources[route],context,{filename:route});
+      },
+    });
+    vm.runInContext(sources['/analysis-worker.js'],context);
+    const state=Game.freshState({
+      objectives:[[5,4]],
+      pieces:[
+        {owner:0,type:'blocker',r:0,c:0,facing:0},
+        {owner:1,type:'kicker',r:6,c:4,facing:0},
+      ],
+    });
+    state.budget={moves:0,rotate:false,attack:false};
+    context.self.onmessage({data:{type:'analyze',requestId:1,state,options:{maxDepth:1}}});
+    const reply=messages.at(-1);
+    assert.equal(reply.type,'result');
+    assert.equal(reply.result.winningLine,1);
+    assert.equal(reply.result.winIn,1);
+    assert.equal(reply.result.score,1-context.ContactEvaluation.WIN_SCORE);
+  });
+
   for(const name of ['original','new']) await t.test('setup '+name+' produces the repository layout and a fresh turn budget', async () => {
     const response=await get('/preview/setup?name='+name);
     assert.equal(response.status,200);

@@ -66,6 +66,112 @@ test('partial turn search retains spent movement and remaining action budgets',(
   assert.deepEqual(state.moved,[0]);
 });
 
+test('a two-piece objective win survives a one-candidate beam', () => {
+  const goals = [[5, 1], [5, 4], [5, 7]];
+  const state = position([
+    p(0, 'crusher', 5, 1), p(0, 'kicker', 4, 4), p(0, 'kicker', 4, 7),
+    p(1, 'kicker', 10, 8)
+  ], goals);
+  const settings = {
+    timeMs: 3000, maxDepth: 1, beamWidth: 1, rootWidth: 1,
+    evaluator(board) {
+      // Prefer turns that leave the objectives empty for this ordering test.
+      const occupied = goals.filter(([r, c]) => board.pieces.some(piece =>
+        !piece.removed && piece.owner === 0 && piece.r === r && piece.c === c));
+      return { score: -occupied.length };
+    }
+  };
+  const result = S.analyze(state, settings);
+  assert.equal(result.winningLine, 0);
+  assert.equal(result.winIn, 1);
+  assert.ok(result.score > 0);
+  assert.deepEqual(result.bestTurn.map(action => action.t), ['move', 'move']);
+  assert.deepEqual(result.bestTurn.map(action => action.id).sort(), [1, 2]);
+  assert.equal(playLine(state, result.pv).winner, 0);
+
+  const opening = { ...state, firstTurn: [true, false], budget: G.budgetFor(true) };
+  assert.equal(S.analyze(opening, settings).winningLine, null);
+});
+
+test('an objective win can require a move, a rotation and a capture on the same turn', () => {
+  const state = position([
+    p(0, 'crusher', 5, 1), p(0, 'crusher', 5, 4), p(0, 'kicker', 3, 6),
+    p(1, 'kicker', 5, 7, 2)
+  ], [[5, 1], [5, 4], [5, 7]], { budget: { moves: 1, rotate: true, attack: true } });
+  const settings = {
+    timeMs: 3000, maxDepth: 1, beamWidth: 1, rootWidth: 1,
+    evaluator(board) {
+      const attacker = board.pieces[2];
+      return { score: Math.abs(attacker.r - 5) + Math.abs(attacker.c - 7) };
+    }
+  };
+  const result = S.analyze(state, settings);
+  assert.equal(result.winningLine, 0);
+  assert.equal(result.winIn, 1);
+  assert.deepEqual(result.bestTurn.map(action => action.t).sort(), ['attack', 'move', 'rotate']);
+  assert.deepEqual(result.bestTurn.at(-1), { t: 'attack', id: 2, r: 5, c: 7 });
+  assert.equal(playLine(state, result.pv).winner, 0);
+
+  assert.equal(S.analyze({ ...state, moved: [2] }, settings).winningLine, null);
+  const rotationSpent = { ...state, budget: { ...state.budget, rotate: false } };
+  assert.equal(S.analyze(rotationSpent, settings).winningLine, null);
+});
+
+test('a winning reply just past the nominal horizon is scored and included in the PV', () => {
+  const state = position([
+    p(0, 'crusher', 0, 0), p(1, 'kicker', 5, 1, 2),
+    p(1, 'kicker', 5, 4, 2), p(1, 'kicker', 4, 7, 2)
+  ], [[5, 1], [5, 4], [5, 7]], { budget: { moves: 0, rotate: false, attack: false } });
+  const settings = { timeMs: 3000, beamWidth: 4, rootWidth: 4, innerWidth: 4 };
+  const shallow = S.analyze(state, { ...settings, maxDepth: 1 });
+  const deeper = S.analyze(state, { ...settings, maxDepth: 2 });
+  assert.equal(shallow.winningLine, 1);
+  assert.equal(shallow.winIn, 1);
+  assert.ok(shallow.score < 0);
+  assert.equal(shallow.score, deeper.score);
+  assert.deepEqual(shallow.bestTurn, [{ t: 'endTurn' }]);
+  assert.equal(shallow.pv.length, 2);
+  assert.equal(playLine(state, shallow.pv).winner, 1);
+});
+
+test('a winning race keeps its distance across odd and even depths and scores faster wins higher', () => {
+  const pieces = [p(0, 'kicker', 5, 0), p(1, 'blocker', 10, 8)];
+  const shorter = position(pieces, [[5, 4]]);
+  const longer = position(pieces, [[5, 6]]);
+  const settings = { timeMs: 3000, beamWidth: 8, rootWidth: 6, innerWidth: 4 };
+  const odd = S.analyze(shorter, { ...settings, maxDepth: 1 });
+  const even = S.analyze(shorter, { ...settings, maxDepth: 2 });
+  const slower = S.analyze(longer, { ...settings, maxDepth: 3 });
+
+  assert.equal(odd.completedDepth, 1);
+  assert.equal(even.completedDepth, 2);
+  assert.equal(odd.winIn, 2);
+  assert.equal(even.winIn, 2);
+  assert.equal(odd.score, even.score);
+  assert.equal(slower.winIn, 3);
+  assert.ok(odd.score > slower.score);
+  assert.equal(playLine(shorter, odd.pv).winner, 0);
+  assert.equal(playLine(longer, slower.pv).winner, 0);
+});
+
+test('root width one keeps a safe defense over higher-scoring losing turns', () => {
+  const state = position([
+    p(0, 'crusher', 6, 7), p(1, 'kicker', 5, 1, 2),
+    p(1, 'kicker', 5, 4, 2), p(1, 'kicker', 4, 7, 2)
+  ], [[5, 1], [5, 4], [5, 7]]);
+  const result = S.analyze(state, {
+    timeMs: 3000, maxDepth: 1, beamWidth: 12, rootWidth: 1,
+    evaluator(board) {
+      const defender = board.pieces[0];
+      return { score: defender.r === 5 && defender.c === 7 ? -100 : 100 };
+    }
+  });
+  assert.equal(result.winningLine, null);
+  assert.ok(result.bestTurn.some(action => action.t === 'move' && action.r === 5 && action.c === 7));
+  const defended = playLine(state, [{ player: state.turn, actions: result.bestTurn }]);
+  assert.equal(S.analyze(defended, { timeMs: 3000, maxDepth: 1 }).winningLine, null);
+});
+
 test('two-turn search blocks an immediate opponent objective win',()=>{
   const state=position([
     p(0,'crusher',6,7),p(1,'kicker',5,1,2),
@@ -79,6 +185,20 @@ test('two-turn search blocks an immediate opponent objective win',()=>{
   const after=playLine(state,result.pv);
   assert.ok(!(after.over&&after.winner===1));
   assert.equal(JSON.stringify(state),before);
+});
+
+test('a capture after movement and rotation is evaluated beyond the last full-width turn',()=>{
+  const state=position([p(0,'crusher',5,4,0),p(1,'kicker',7,5,1)],G.OBJECTIVES,{
+    budget:{moves:0,rotate:false,attack:false},
+  });
+  const weights={objectives:0,proximity:0,mobility:0,safety:0,support:0};
+  const result=S.analyze(state,{timeMs:1000,maxDepth:1,evaluationOptions:{weights}});
+  assert.equal(result.completedDepth,1);
+  assert.equal(result.score,-E.DEFAULT_PIECE_VALUES.kicker);
+  assert.deepEqual(result.pv[1].actions.map(a=>a.t),['move','rotate','attack','endTurn']);
+  const after=playLine(state,result.pv);
+  assert.equal(after.pieces[0].removed,true);
+  assert.equal(after.over,false);
 });
 
 test('completed fixed-depth analysis is deterministic and every PV action is legal',()=>{
