@@ -13,8 +13,8 @@ The standalone analysis sandbox needs only Node.js (tested with v24.22.3):
 node scripts/analysis-preview.js
 ```
 
-Open `http://127.0.0.1:8787`. Select either layout from Git, play both sides, undo
-actions within the current turn, flip the board, and change thinking time. The
+Open `http://127.0.0.1:8787`. Choose a preset, edit a position, play both sides,
+step backward or forward through actions and turns, flip the board, and change thinking time. The
 sandbox binds to loopback only and does not use the multiplayer login flow. Set
 `ANALYSIS_PREVIEW_PORT` to change its port.
 
@@ -22,6 +22,55 @@ The existing multiplayer app still starts with `npm start` and its normal OIDC
 configuration. The analysis panel is also integrated into that app. No new
 runtime dependencies were added. Analysis is advisory: only the server can
 change a multiplayer position.
+
+## Analysis board
+
+**Start Analysis Board** beside **Create Room** opens `/analysis-board.html`.
+The analysis board is also available from the login screen and needs no room or
+sign-in. Everything on this board stays in the browser.
+
+In **Edit** mode, use either color's piece palette to place or replace pieces on
+any square. Select existing pieces to move them freely or change their facing;
+use the eraser to remove pieces. There are no inventory limits. Choose the side
+to play and whether Black should use its reduced opening budget before playing.
+
+Presets include the original layout, the Git three-lancer layout, the wider
+three-lancer layout from the sketch, the earlier one-lancer trial with fast wings,
+and an empty board. Loading a preset or clearing the board starts a new position.
+
+**Play** mode follows the shared game rules for both sides. Back/forward history
+includes End Turn, rotations and captures. Playing a different action after going
+back replaces the abandoned continuation. Restart returns to the edited starting
+position; switching back to Edit lets you change the currently displayed position.
+
+The evaluation bar is always visible in **both modes** and updates after edits or
+play actions. It ignores a saved multiplayer "analysis off" preference without
+changing that preference. Multiplayer rooms retain their separate permissions and
+End Turn-only evaluation behavior.
+
+The thinking-time menu offers 0.5, 1, 3, 5, 10, 15 and 30 seconds, plus one minute.
+Choices of 10 seconds or longer allow up to eight turns of lookahead; shorter
+choices retain the four-turn limit. These are time/depth limits, so an analysis
+can finish early when it reaches its depth limit. Changing a position cancels the
+previous search immediately, including a minute-long search.
+
+### Notation and move history
+
+Coordinates follow White's perspective: `a1` is on White's home row, `i11` is
+the opposite corner, and coordinates stay fixed when the view flips. The piece
+letters are `S` (Sprinter), `K` (Kicker), `L` (Lancer), `C` (Crusher) and `B`
+(Blocker, also called Tackle). Moves use the destination, such as `Ke4`.
+Captures add `x`, such as `Lxe5`. If several eligible pieces can reach the same
+square, source file, source rank, or both disambiguate them using chess rules.
+Pieces that already moved or cannot legally perform that action do not count.
+
+Rotations identify the piece's current square and append `<` for counterclockwise,
+`>` for clockwise, or `V` for a half turn: `Ce3<`, `Ce3>`, `Ce3V`. These directions
+are relative to the piece's previous facing, regardless of the board view.
+
+Play history and engine suggestions use the same pure `public/notation.js` module.
+History includes End Turn as an explicit action so budgets and side changes can
+be reviewed along with piece actions.
 
 ## Multiplayer evaluation controls
 
@@ -56,6 +105,9 @@ remain public; it cannot prevent a player from running a separate analysis tool.
 | `public/analysis-panel.css` | Evaluation bar and panel styling. |
 | `room-analysis.js` | Server-side seat permissions and snapshots committed on End Turn. |
 | `public/room-analysis.js` | Authorized room payload adapter; keeps the live board separate from analysis input. |
+| `public/analysis-board-state.js` | Pure preset and free-edit operations; prepares a clean position for legal play. |
+| `public/analysis-board.html`, `.js`, `.css` | Analysis-board editor, legal play, navigation, history and responsive layout. |
+| `public/notation.js` | Fixed coordinates, action notation, legal disambiguation and suggested-line formatting. |
 | `scripts/analysis-preview.*` | Local sandbox for inspecting the same engine independently of rooms/authentication. |
 
 The server exposes the shared engine assets at `/analysis/`. The main browser

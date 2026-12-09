@@ -18,19 +18,28 @@ test('standalone preview serves its browser engine and setups without authentica
   const base = 'http://127.0.0.1:'+server.address().port;
   const get = route => fetch(base+route);
 
-  await t.test('preview HTML has the board, analysis controls and browser scripts', async () => {
+  await t.test('preview and app serve the same analysis editor with its browser dependencies', async () => {
     const response=await get('/');
     assert.equal(response.status,200);
     assert.match(response.headers.get('content-type'),/^text\/html/);
     const html=await response.text();
-    for(const value of ['id="board"','id="bar"','id="panel"','id="setup"','id="flip"','id="rotate"','/analysis-panel.css','/analysis-panel.js','/analysis/game.js','/analysis/rules.js']) assert.ok(html.includes(value),value);
+    for(const value of ['id="board-','/analysis-board.css','/analysis-board.js','/analysis-board-state.js','/notation.js','/analysis-panel.css','/analysis-panel.js','/analysis/game.js','/analysis/rules.js']) assert.ok(html.includes(value),value);
     assert.match(html,/experimental|not a winning percentage/);
+    assert.equal(await(await get('/analysis-board.html')).text(),html);
+    const main=await(await get('/index.html')).text();
+    assert.match(main,/class="lobbyActions"[^]*?id="createBtn"[^]*?id="analysisBoardBtn"[^]*?href="\/analysis-board.html"/);
+    const scripts=[...main.matchAll(/<script src="([^"]+)"/g)].map(match=>match[1]);
+    assert.ok(scripts.indexOf('/notation.js')<scripts.indexOf('/analysis-panel.js'));
   });
 
   const assets=[
     ['/analysis-panel.js','text/javascript'],
     ['/analysis-panel.css','text/css'],
     ['/analysis-worker.js','text/javascript'],
+    ['/notation.js','text/javascript'],
+    ['/analysis-board-state.js','text/javascript'],
+    ['/analysis-board.js','text/javascript'],
+    ['/analysis-board.css','text/css'],
     ['/analysis/game.js','text/javascript'],
     ['/analysis/rules.js','text/javascript'],
     ['/analysis/evaluate.js','text/javascript'],
@@ -58,6 +67,10 @@ test('standalone preview serves its browser engine and setups without authentica
     assert.equal(typeof context.ContactRules.actions,'function');
     assert.equal(typeof context.ContactEvaluation.evaluate,'function');
     assert.equal(typeof context.ContactEngine.analyze,'function');
+    for(const route of ['/notation.js','/analysis-board-state.js','/analysis-panel.js'])vm.runInContext(sources[route],context,{filename:route});
+    assert.equal(context.ContactNotation.coordinate(10,0),'a1');
+    assert.equal(context.ContactAnalysisBoardState.presets().length,5);
+    assert.equal(typeof context.ContactAnalysisPanel.create,'function');
     const state=context.ContactGame.freshState();
     const result=context.ContactEvaluation.evaluate(state);
     assert.ok(Number.isFinite(result.score));

@@ -1,10 +1,10 @@
 (function (root, factory) {
   'use strict';
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.ContactAnalysisPanel = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./notation'));
+  else root.ContactAnalysisPanel = factory(root.ContactNotation);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Notation) {
   'use strict';
+  const THINK_TIMES=Object.freeze([500,1000,3000,5000,10000,15000,30000,60000]);
 
   function snapshot(s) {
     return {
@@ -14,31 +14,7 @@
     };
   }
   function positionKey(s) { return JSON.stringify(snapshot(s)); }
-  function coordinate(r, c, flipped) {
-    if (flipped) { r=10-r; c=8-c; }
-    return 'ABCDEFGHI'[c] + (r+1);
-  }
-  function formatLine(pv, state, flipped) {
-    const pieces = new Map(state.pieces.map(p=>[p.id,{...p}]));
-    return (pv || []).map(turn=>{
-      const actions = [];
-      for (const a of turn.actions || []) {
-        const p = pieces.get(a.id);
-        const from = p ? coordinate(p.r,p.c,flipped) : '?';
-        if (a.t === 'move' || a.t === 'attack') {
-          const to = coordinate(a.r,a.c,flipped);
-          actions.push(from + (a.t === 'attack' ? '×' : '→') + to);
-          if (a.t === 'attack') for (const other of pieces.values()) if (!other.removed && other.id!==a.id && other.r===a.r && other.c===a.c) other.removed=true;
-          if (p) { p.r=a.r; p.c=a.c; }
-        } else if (a.t === 'rotate') {
-          const facing = (a.dir + (flipped ? 2 : 0)) % 4;
-          actions.push('Rotate ' + from + ' ' + ['N','E','S','W'][facing]);
-          if (p) p.facing=a.dir;
-        } else if (a.t === 'endTurn') actions.push('End turn');
-      }
-      return {player:turn.player, text:actions.join(' · ') || 'End turn'};
-    });
-  }
+  const coordinate=Notation.coordinate,formatLine=Notation.formatLine;
   function advantageText(score) {
     if (Math.abs(score)<4) return 'Roughly balanced';
     return (score>0?'Black':'White') + (Math.abs(score)>=60?' strongly favored':' favored');
@@ -51,24 +27,26 @@
     const workerUrl = options.workerUrl || '/analysis-worker.js';
     const storage = options.storage === undefined ? (()=>{try{return globalThis.localStorage;}catch{return null;}})() : options.storage;
     const delay = options.debounceMs === undefined ? 100 : options.debounceMs;
+    const alwaysEnabled=options.alwaysEnabled===true;
     let worker=null, timer=null, requestId=0, state=null, key=null, flipped=false, result=null;
     let allowed=options.allowed === undefined ? true : !!options.allowed;
     let enabled=true, timeMs=1000;
-    try { if(storage){enabled=storage.getItem('contact.analysis.enabled')!=='false';timeMs=+[500,1000,3000,5000].find(t=>String(t)===storage.getItem('contact.analysis.time'))||1000;} } catch {}
+    try { if(storage){if(!alwaysEnabled)enabled=storage.getItem('contact.analysis.enabled')!=='false';timeMs=+THINK_TIMES.find(t=>String(t)===storage.getItem('contact.analysis.time'))||1000;} } catch {}
     host.classList.add('contact-analysis');
-    host.innerHTML='<div class="analysis-toolbar"><label class="analysis-toggle"><input type="checkbox" data-analysis="enabled"> Engine analysis</label><label class="analysis-time">Think <select data-analysis="time"><option value="500">0.5 s</option><option value="1000">1 s</option><option value="3000">3 s</option><option value="5000">5 s</option></select></label></div><div data-analysis="content"><div class="analysis-score-row"><span class="analysis-score" data-analysis="score">—</span><span class="analysis-status" data-analysis="status" aria-live="polite">Waiting for a position</span></div><div class="analysis-suggestion" data-analysis="suggestion"></div><details data-analysis="details"><summary>Suggested continuation</summary><ol data-analysis="line"></ol></details><div class="analysis-note">Positive favors Black. Selective search; this score is not a winning percentage.</div></div>';
+    host.innerHTML='<div class="analysis-toolbar"><label class="analysis-toggle"><input type="checkbox" data-analysis="enabled"> Engine analysis</label><label class="analysis-time">Think <select data-analysis="time">'+THINK_TIMES.map(t=>'<option value="'+t+'">'+(t===60000?'1 min':(t/1000)+' s')+'</option>').join('')+'</select></label></div><div data-analysis="content"><div class="analysis-score-row"><span class="analysis-score" data-analysis="score">—</span><span class="analysis-status" data-analysis="status" aria-live="polite">Waiting for a position</span></div><div class="analysis-suggestion" data-analysis="suggestion"></div><details data-analysis="details"><summary>Suggested continuation</summary><ol data-analysis="line"></ol></details><div class="analysis-note">Positive favors Black. Selective search; this score is not a winning percentage.</div></div>';
     bar.classList.add('contact-eval-bar');
     bar.setAttribute('role','meter');bar.setAttribute('aria-label','Engine advantage');
     bar.setAttribute('aria-valuemin','-20');bar.setAttribute('aria-valuemax','20');
     bar.innerHTML='<div class="eval-segment eval-black"><span>B</span></div><div class="eval-segment eval-white"><span>W</span></div><div class="eval-marker"></div>';
     const get=name=>host.querySelector('[data-analysis="'+name+'"]');
     const controls={enabled:get('enabled'),time:get('time'),content:get('content'),details:get('details'),score:get('score'),status:get('status'),suggestion:get('suggestion'),line:get('line')};
+    host.querySelector('.analysis-toggle').hidden=alwaysEnabled;
     controls.enabled.checked=enabled;controls.time.value=String(timeMs);
     const blackFill=bar.querySelector('.eval-black'),whiteFill=bar.querySelector('.eval-white');
     function visibility() {
       const hidden=!allowed || !enabled;
       host.hidden=!allowed;bar.hidden=hidden;
-      controls.enabled.disabled=!allowed;controls.time.disabled=hidden;
+      controls.enabled.disabled=!allowed||alwaysEnabled;controls.time.disabled=hidden;
       controls.content.hidden=hidden;controls.score.hidden=hidden;
       controls.suggestion.hidden=hidden;controls.details.hidden=hidden;
       bar.dataset.disabled=String(hidden);
@@ -129,12 +107,12 @@
             else if(msg.type==='error'){controls.status.textContent=msg.error||'Analysis unavailable';controls.status.classList.add('analysis-error');}
           };
           worker.onerror=()=>{if(id===requestId&&allowed&&enabled){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}};
-          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs,maxDepth:4,beamWidth:10,rootWidth:6,innerWidth:4}});
+          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs,maxDepth:timeMs>=10000?8:4,beamWidth:10,rootWidth:6,innerWidth:4}});
         } catch(error){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}
       },delay);
     }
-    controls.enabled.addEventListener('change',()=>{if(!allowed){controls.enabled.checked=enabled;visibility();return;}enabled=controls.enabled.checked;try{if(storage)storage.setItem('contact.analysis.enabled',String(enabled));}catch{}refresh();});
-    controls.time.addEventListener('change',()=>{if(!allowed){controls.time.value=String(timeMs);visibility();return;}timeMs=+controls.time.value;try{if(storage)storage.setItem('contact.analysis.time',String(timeMs));}catch{}refresh();});
+    controls.enabled.addEventListener('change',()=>{if(!allowed||alwaysEnabled){controls.enabled.checked=enabled;visibility();return;}enabled=controls.enabled.checked;try{if(storage)storage.setItem('contact.analysis.enabled',String(enabled));}catch{}refresh();});
+    controls.time.addEventListener('change',()=>{const chosen=+controls.time.value;if(!allowed||!THINK_TIMES.includes(chosen)){controls.time.value=String(timeMs);visibility();return;}timeMs=chosen;try{if(storage)storage.setItem('contact.analysis.time',String(timeMs));}catch{}refresh();});
     function setAccess(next) {
       next=!!next;
       if(next===allowed){visibility();return;}
@@ -152,5 +130,5 @@
     refresh();
     return {setPosition,setAccess,destroy(){stop();state=null;key=null;result=null;},getState(){return{allowed,enabled,timeMs,requestId,key,result};}};
   }
-  return {create,snapshot,positionKey,coordinate,formatLine,advantageText};
+  return {create,snapshot,positionKey,coordinate,formatLine,advantageText,THINK_TIMES};
 });

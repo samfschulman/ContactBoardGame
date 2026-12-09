@@ -1,5 +1,5 @@
 'use strict';
-// Local, authentication-free analysis sandbox. The multiplayer server is unchanged.
+// Local, authentication-free host for the same editor used by the main app.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const G=require('../game');
 const root=path.resolve(__dirname,'..');
@@ -16,7 +16,7 @@ function createServer(){
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(G.freshState(setup)));return;
     }
     let file;
-    if(url.pathname==='/')file=path.join(__dirname,'analysis-preview.html');
+    if(url.pathname==='/')file=path.join(root,'public','analysis-board.html');
     else if(url.pathname==='/analysis/game.js')file=path.join(root,'game.js');
     else if(/^\/analysis\/(rules|evaluate|search)\.js$/.test(url.pathname))file=path.join(root,'engine',path.basename(url.pathname));
     else{

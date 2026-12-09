@@ -66,6 +66,50 @@ function fixture(t, overrides = {}) {
 const flush = () => sleep(5);
 const clone = value => JSON.parse(JSON.stringify(value));
 
+test('always-enabled analysis stays visible despite a saved off preference and cannot overwrite room preferences', async t => {
+  const saved=new Map([['contact.analysis.enabled','false']]),writes=[];
+  const storage={getItem:key=>saved.get(key),setItem(key,value){writes.push([key,value]);saved.set(key,value);}};
+  const f=fixture(t,{alwaysEnabled:true,storage});
+  f.panel.setPosition(Game.freshState());
+  await flush();
+  assert.equal(f.panel.getState().enabled,true);
+  assert.equal(f.bar.hidden,false);
+  assert.equal(f.root.querySelector('.analysis-toggle').hidden,true);
+  assert.equal(f.control('enabled').disabled,true);
+  assert.equal(f.workers.length,1);
+  f.control('enabled').checked=false;
+  f.control('enabled').dispatch('change');
+  assert.equal(f.control('enabled').checked,true);
+  assert.equal(f.bar.hidden,false);
+  assert.deepEqual(writes,[]);
+  assert.equal(saved.get('contact.analysis.enabled'),'false');
+  // The option controls preference only; a denied room can never bypass access.
+  f.panel.setAccess(false);
+  assert.equal(f.bar.hidden,true);
+  assert.equal(f.workers[0].terminated,true);
+});
+
+test('longer thinking options persist up to one minute and request deeper lookahead', async t => {
+  const saved=new Map([['contact.analysis.time','60000']]);
+  const storage={getItem:key=>saved.get(key),setItem(key,value){saved.set(key,value);}};
+  const f=fixture(t,{storage});
+  f.panel.setPosition(Game.freshState());
+  await flush();
+  assert.deepEqual(Panel.THINK_TIMES,[500,1000,3000,5000,10000,15000,30000,60000]);
+  assert.equal(f.control('time').value,'60000');
+  assert.equal(f.workers[0].messages[0].options.timeMs,60000);
+  assert.equal(f.workers[0].messages[0].options.maxDepth,8);
+  assert.match(f.root.innerHTML,/<option value="60000">1 min<\/option>/);
+  f.control('time').value='15000';f.control('time').dispatch('change');
+  await flush();
+  assert.equal(f.workers[0].terminated,true);
+  assert.equal(f.workers[1].messages[0].options.timeMs,15000);
+  assert.equal(saved.get('contact.analysis.time'),'15000');
+  f.control('time').value='99999';f.control('time').dispatch('change');
+  assert.equal(f.panel.getState().timeMs,15000);
+  assert.equal(f.control('time').value,'15000');
+});
+
 test('snapshot/key excludes clocks and chat, but includes remaining actions and moved pieces', () => {
   const state = Game.freshState();
   const before = clone(state);
@@ -122,13 +166,13 @@ test('clock/chat-only updates preserve the running search and score', async t =>
   assert.equal(f.control('score').textContent, '+2.5');
 });
 
-test('flipping the view reformats the PV without restarting or changing Black-positive scores', async t => {
+test('flipping the view changes bar orientation without relabeling notation or restarting search', async t => {
   const f = fixture(t), state = Game.freshState(), piece = state.pieces[0];
   const pv = [{player:0, actions:[{t:'move',id:piece.id,r:3,c:1},{t:'rotate',id:piece.id,dir:1}]}];
   f.panel.setPosition(state, {flipped:false});
   await flush();
   f.workers[0].reply('result', {score:40, completedDepth:1, pv});
-  assert.equal(f.control('suggestion').textContent, 'Suggested: B2→B4 · Rotate B4 E');
+  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb8 · Kb8<');
   assert.equal(f.bar.getAttribute('aria-valuenow'), '4');
   assert.ok(+f.black.style.flexGrow > +f.white.style.flexGrow);
   const share = f.black.style.flexGrow;
@@ -136,7 +180,7 @@ test('flipping the view reformats the PV without restarting or changing Black-po
   await flush();
   assert.equal(f.workers.length, 1);
   assert.equal(f.workers[0].terminated, false);
-  assert.equal(f.control('suggestion').textContent, 'Suggested: H10→H8 · Rotate H8 W');
+  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb8 · Kb8<');
   assert.equal(f.control('score').textContent, '+4.0');
   assert.equal(f.black.style.flexGrow, share);
   assert.equal(f.bar.dataset.flipped, 'true');
@@ -222,7 +266,7 @@ test('an agreed draw cancels search, ignores stale results and displays a neutra
 });
 
 test('PV notation tracks an attack relocation, fresh movement, rotation, and later turns without mutating the board', () => {
-  const state = {pieces:[
+  const state = {...Game.freshState(),pieces:[
     {id:0,owner:0,type:'kicker',r:4,c:3,facing:1,removed:false},
     {id:1,owner:1,type:'kicker',r:4,c:4,facing:0,removed:false},
     {id:2,owner:1,type:'kicker',r:1,c:8,facing:2,removed:false}
@@ -234,9 +278,9 @@ test('PV notation tracks an attack relocation, fresh movement, rotation, and lat
     {player:0,actions:[{t:'move',id:0,r:6,c:5},{t:'endTurn'}]}
   ];
   assert.deepEqual(Panel.formatLine(pv,state,false), [
-    {player:0,text:'D5×E5 · E5→E7 · Rotate E7 N · End turn'},
-    {player:1,text:'I2→I4 · End turn'},
-    {player:0,text:'E7→F7 · End turn'}
+    {player:0,text:'Kxe7 · Ke5 · Ke5< · End turn'},
+    {player:1,text:'Ki8 · End turn'},
+    {player:0,text:'Kf5 · End turn'}
   ]);
   assert.deepEqual(state,before);
 });
@@ -279,7 +323,7 @@ test('revoking access cancels the worker, erases evaluation data, and ignores la
   await flush();
   const worker=f.workers[0];
   worker.reply('result',{score:85,depth:2,pv:[{player:0,actions:[{t:'move',id:piece.id,r:3,c:1}]}]});
-  assert.ok(f.control('suggestion').textContent.includes('B2→B4'));
+  assert.ok(f.control('suggestion').textContent.includes('Kb8'));
   assert.equal(f.control('line').children.length,1);
   f.panel.setAccess(false);
   assert.equal(worker.terminated,true);

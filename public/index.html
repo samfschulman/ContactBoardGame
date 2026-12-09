@@ -25,6 +25,10 @@
   #lobbyTopBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #lobbyTopBar .barFiller{flex:1}
   #lobby h2{font-size:16px;margin:12px 0 6px}
+  .lobbyActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .analysisBoardLink{display:inline-flex;align-items:center;justify-content:center;background:#546e7a;color:#fff;text-decoration:none;border-radius:6px;padding:6px 12px;font:inherit;font-size:14px}
+  .analysisBoardLink:hover{background:#607d8b}
+  .analysisBoardLink:focus-visible{outline:2px solid #90caf9;outline-offset:3px}
   #roomList{display:flex;flex-direction:column;gap:8px}
   .roomCard{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between}
   .roomCard .info{flex:1}
@@ -146,11 +150,12 @@
 <div id="loginPrompt" style="display:none;text-align:center;margin-top:48px">
   <div style="font-size:15px;margin-bottom:14px">Please log in to play.</div>
   <div id="promptLogin" class="loginInline" style="justify-content:center"></div>
+  <a class="analysisBoardLink" href="/analysis-board.html" style="margin-top:14px">Start Analysis Board</a>
 </div>
 
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
-  <button id="createBtn">Create Room</button>
+  <div class="lobbyActions"><button id="createBtn">Create Room</button><a id="analysisBoardBtn" class="analysisBoardLink" href="/analysis-board.html">Start Analysis Board</a></div>
   <h2>Open Rooms</h2>
   <div id="roomList"></div>
 </div>
@@ -243,6 +248,9 @@
   </div>
 </div></div>
 
+<script src="/analysis/game.js"></script>
+<script src="/analysis/rules.js"></script>
+<script src="/notation.js"></script>
 <script src="/analysis-panel.js"></script>
 <script src="/room-analysis.js"></script>
 <script>
