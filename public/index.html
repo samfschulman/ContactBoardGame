@@ -38,7 +38,7 @@
   #drawModal{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:250;pointer-events:none}
   #drawBox{background:#222;padding:20px 28px;border-radius:10px;text-align:center;min-width:300px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   #drawText{font-size:15px;margin-bottom:4px}
-  
+
 /* ---- Create-room modal ---- */
   #createModal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:300}
   #createBox{background:#222;padding:20px 24px;border-radius:10px;width:340px}
@@ -239,7 +239,6 @@
 
 <script>
 // ---------- Constants ----------
-const OBJECTIVES=[[5,1],[5,4],[5,7]];
 const PIECE_IMG = {
   0: { kicker:'kicker_black.png',   sprinter:'sprinter_black.png', lancer:'lancer_black.png',   blocker:'blocker_black.png',   crusher:'crusher_black.png'   },
   1: { kicker:'kicker_white.png',   sprinter:'sprinter_white.png', lancer:'lancer_white.png',   blocker:'blocker_white.png',   crusher:'crusher_white.png'   },
@@ -530,7 +529,7 @@ document.getElementById('roomNameInput').addEventListener('keydown', (e) => {
 
 // ---------- Game helpers ----------
 const isHome = r => r<2 || r>8;
-const isObj  = (r,c) => OBJECTIVES.some(([a,b])=>a===r&&b===c);
+const isObj  = (r,c) => (state&&state.objectives||[]).some(([a,b])=>a===r&&b===c);
 const pieceAt = (r,c) => state ? state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c) : null;
 const myTurn = () => state && state.turn===you && !state.over;
 const winText = () => state.draw ? 'Draw' : (state.winner===0?'Black':'White') + ' wins' + (resultInfo && resultInfo.byTime ? ' on time' : '') + '!';
@@ -706,7 +705,7 @@ function render(){
   document.getElementById('overlayClose').classList.toggle('hidden', !isOwner);
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
   if(state.over) document.getElementById('overlayText').textContent=winText();
-  
+
   const drawModal = document.getElementById('drawModal');
   if (state.drawOffer && !state.over && you !== null) {
     drawModal.classList.remove('hidden');

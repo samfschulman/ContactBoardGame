@@ -19,7 +19,7 @@ const rooms = new RoomManager();
 const SETUP_FILE = process.env.SETUP_FILE || path.join(__dirname, 'setup.json');
 let setupCache = { mtime: 0, setup: null };
 
-function loadSetup(){
+function loadSetup() {
   let st;
   try { st = fs.statSync(SETUP_FILE); } catch { return null; }   // no file = built-in default, silently
   try {
@@ -170,7 +170,7 @@ function handleWsConnection(ws, req) {
         rooms.connect(existing.code, userId);
         ws._conn = { ws, userId, displayName, roomCode: existing.code, seatIndex, isPlayer: seatIndex >= 0 };
         pub(ws, { t: 'you', player: seatIndex >= 0 ? seatIndex : null, roomCode: existing.code, roomName: existing.name });
-        pubRoomState(existing.code);
+        pubRoomState(existing.code, true);
         pubLobby();
         return;
       }
@@ -201,7 +201,7 @@ function handleWsConnection(ws, req) {
       c.isPlayer = true;
       rooms.connect(room.code, c.userId);
       pub(ws, { t: 'you', player: 0, roomCode: room.code, roomName: room.name });
-      pubRoomState(room.code);
+      pubRoomState(room.code, true);
       pubLobby();
       return;
     }
@@ -217,7 +217,7 @@ function handleWsConnection(ws, req) {
       c.isPlayer = seatIndex >= 0;
       rooms.connect(room.code, c.userId);
       pub(ws, { t: 'you', player: c.isPlayer ? c.seatIndex : null, roomCode: room.code, roomName: room.name });
-      pubRoomState(room.code);
+      pubRoomState(room.code, true);
       pubLobby();
       return;
     }
@@ -325,8 +325,8 @@ function handleWsConnection(ws, req) {
     // ---------- DRAW OFFERS ----------
     if (m.t === 'offerDraw') {
       if (state.over) return;
-      if (room.drawOffer) return note(c.roomCode, 'A draw offer is already pending.');
-      if (!room.seats[1 - p].userId) return note(c.roomCode, 'No opponent to offer a draw to.');
+      if (room.drawOffer) return note(c, 'A draw offer is already pending.');
+      if (!room.seats[1 - p].userId) return note(c, 'No opponent to offer a draw to.');
       room.drawOffer = { by: p, byName: c.displayName };
       pubRoom(c.roomCode, { t: 'drawOffer', by: p, byName: c.displayName });
       pubRoomState(c.roomCode);
@@ -339,8 +339,8 @@ function handleWsConnection(ws, req) {
       return;
     }
     if (m.t === 'respondDraw') {
-      if (!room.drawOffer) return note(c.roomCode, 'No pending draw offer.');
-      if (p === room.drawOffer.by) return note(c.roomCode, 'That offer is yours.');
+      if (!room.drawOffer) return note(c, 'No pending draw offer.');
+      if (p === room.drawOffer.by) return note(c, 'That offer is yours.');
       if (state.over) { room.drawOffer = null; return; }
       if (m.accept) {
         state.winner = null;
@@ -366,7 +366,7 @@ function handleWsConnection(ws, req) {
     }
 
     if (state.over) return;
-    if (state.turn !== p) return note(c.roomCode, 'Not your turn.');
+    if (state.turn !== p) return note(c, 'Not your turn.');
 
     const cloneState = () => JSON.parse(JSON.stringify(state));
 
@@ -374,7 +374,7 @@ function handleWsConnection(ws, req) {
       case 'select': {
         if (m.id === null) return pubRoom(c.roomCode, { t: 'options', id: null, moves: [], attacks: [], canRotate: false });
         const pc = state.pieces.find(x => x.id === m.id);
-        if (!pc || pc.removed || pc.owner !== p) return note(c.roomCode, 'Pick one of your pieces.');
+        if (!pc || pc.removed || pc.owner !== p) return note(c, 'Pick one of your pieces.');
         pubRoom(c.roomCode, {
           t: 'options', id: m.id,
           moves: state.budget.moves > 0 ? G.moveOptions(state, pc) : [],
@@ -385,10 +385,10 @@ function handleWsConnection(ws, req) {
       }
       case 'move': {
         const pc = state.pieces.find(x => x.id === m.id);
-        if (!pc || pc.owner !== p || pc.removed) return note(c.roomCode, 'Bad piece.');
-        if (state.budget.moves <= 0) return note(c.roomCode, 'No moves left this turn.');
-        if (state.moved.includes(pc.id)) return note(c.roomCode, 'That piece already moved this turn.');
-        if (!G.moveOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c.roomCode, 'Illegal move.');
+        if (!pc || pc.owner !== p || pc.removed) return note(c, 'Bad piece.');
+        if (state.budget.moves <= 0) return note(c, 'No moves left this turn.');
+        if (state.moved.includes(pc.id)) return note(c, 'That piece already moved this turn.');
+        if (!G.moveOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal move.');
         room.hist.push(cloneState());
         pc.r = m.r; pc.c = m.c;
         state.moved.push(pc.id); state.budget.moves--;
@@ -398,9 +398,9 @@ function handleWsConnection(ws, req) {
       }
       case 'attack': {
         const pc = state.pieces.find(x => x.id === m.id);
-        if (!pc || pc.owner !== p || pc.removed) return note(c.roomCode, 'Bad piece.');
-        if (!state.budget.attack) return note(c.roomCode, 'Attack already used this turn.');
-        if (!G.attackOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c.roomCode, 'Illegal attack.');
+        if (!pc || pc.owner !== p || pc.removed) return note(c, 'Bad piece.');
+        if (!state.budget.attack) return note(c, 'Attack already used this turn.');
+        if (!G.attackOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal attack.');
         room.hist.push(cloneState());
         G.pieceAt(state, m.r, m.c).removed = true;
         pc.r = m.r; pc.c = m.c;
@@ -411,8 +411,8 @@ function handleWsConnection(ws, req) {
       }
       case 'rotate': {
         const pc = state.pieces.find(x => x.id === m.id);
-        if (!pc || pc.owner !== p || pc.removed) return note(c.roomCode, 'Bad piece.');
-        if (!state.budget.rotate) return note(c.roomCode, 'Rotation already used this turn.');
+        if (!pc || pc.owner !== p || pc.removed) return note(c, 'Bad piece.');
+        if (!state.budget.rotate) return note(c, 'Rotation already used this turn.');
         room.hist.push(cloneState());
         pc.facing = ((m.dir % 4) + 4) % 4;
         state.budget.rotate = false;
@@ -420,7 +420,7 @@ function handleWsConnection(ws, req) {
         break;
       }
       case 'undo': {
-        if (!room.hist.length) return note(c.roomCode, 'Nothing to undo.');
+        if (!room.hist.length) return note(c, 'Nothing to undo.');
         room.state = room.hist.pop();
         pubRoomState(c.roomCode);
         break;
@@ -456,7 +456,7 @@ function pubRoom(code, msg) {
     if (ws._conn && ws._conn.roomCode === code && ws.readyState === 1) ws.send(JSON.stringify(msg));
   }
 }
-function pubRoomState(code) {
+function pubRoomState(code, withHistory) {
   const room = rooms.get(code);
   if (!room || !room.state) return;
   if (room.state.over) room.drawOffer = null;   // a finished game can't have a live offer
@@ -479,11 +479,11 @@ function pubRoomState(code) {
       clocks: room.clocks,
       timeControl: clockConfig(room),
       drawOffer: room.drawOffer,
-      chatHistory: room.chatHistory,
+      ...(withHistory ? { chatHistory: room.chatHistory } : {}),
     }),
   });
 }
-function note(code, text) { pubRoom(code, { t: 'msg', text }); }
+function note(conn, text) { pub(conn.ws, { t: 'msg', text }); }
 function pubLobby() {
   for (const ws of wss.clients) {
     if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'lobby', rooms: rooms.list() }));
