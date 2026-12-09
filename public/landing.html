@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contact</title>
+<style>
+  html,body{height:100%}
+  body{
+    margin:0;background:#222;color:#eee;
+    font-family:system-ui,sans-serif;
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    gap:40px;padding:24px;box-sizing:border-box;
+  }
+  .logo{width:min(88vw,960px);height:auto;display:block}
+  .loginBtn{
+    display:inline-block;background:#1e88e5;color:#fff;
+    text-decoration:none;padding:13px 40px;border-radius:8px;
+    font-size:16px;font-weight:600;cursor:pointer;transition:background .15s;
+  }
+  .loginBtn:hover{background:#1976d2}
+</style>
+</head>
+<body>
+  <img class="logo" src="/logo.svg" alt="Contact">
+  <a class="loginBtn" href="/auth/login">Log in with SSO</a>
+</body>
+</html>

@@ -58,6 +58,14 @@ app.get('/auth/callback', callbackHandler);
 app.get('/auth/logout', logoutHandler);
 app.get('/auth/me',     meHandler);
 
+// ---------- Landing vs app: single gate, logged-out users always land here ----------
+app.get('/', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(req.session && req.session.user
+    ? path.join(__dirname, 'public', 'index.html')
+    : path.join(__dirname, 'public', 'landing.html'));
+});
+
 // ---------- Static files ----------
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (req, res) => res.send('ok'));
