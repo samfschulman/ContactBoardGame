@@ -297,7 +297,7 @@ function connect(){
         loggedIn = false;
         renderLoginBar();
         document.getElementById('status').textContent = 'Please log in to play.';
-        document.getElementById('lobby').style.display='none';
+        document.getElementById('lobby').style.display='block';   // show login line again
         document.getElementById('game').style.display='none';
         break;
       case 'state':
@@ -812,6 +812,7 @@ window.addEventListener('pointerdown', ensureAudio);
   if (loggedIn) {
     connect();
   } else {
+    document.getElementById('lobby').style.display='block';   // make the login line visible
     document.getElementById('status').textContent = 'Please log in to play.';
   }
 })();
