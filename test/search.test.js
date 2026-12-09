@@ -49,8 +49,9 @@ test('custom objectives are searched and a winning move ends the turn immediatel
     budget:{moves:1,rotate:false,attack:false}
   });
   const before=JSON.stringify(state);
-  const result=S.analyze(state,{timeMs:3000,maxDepth:2,beamWidth:6,rootWidth:6});
+  const result=S.analyze(state,{timeMs:3000,maxDepth:2,beamWidth:6,rootWidth:6,balancedReplies:true});
   assert.equal(result.score,E.WIN_SCORE);
+  assert.equal(result.completedDepth,1);
   assert.deepEqual(result.bestTurn,[{t:'move',id:0,r:4,c:4}]);
   assert.equal(playLine(state,result.pv).winner,0);
   assert.equal(JSON.stringify(state),before);
@@ -210,6 +211,32 @@ test('completed fixed-depth analysis is deterministic and every PV action is leg
   assert.equal(first.nodes,second.nodes);
   playLine(state,first.pv);
   assert.equal(first.selective,true);
+});
+
+test('reply-balanced progress on the opening scores only turns with a full opponent reply',()=>{
+  const state=G.freshState(), updates=[];
+  const result=S.analyze(state,{timeMs:5000,maxDepth:4,balancedReplies:true},update=>updates.push(update));
+  assert.deepEqual(updates.map(update=>update.completedDepth),[2,4]);
+  assert.equal(result.completedDepth,4);
+  for(const update of updates){
+    assert.equal(update.pv[1].player,1);
+    assert.ok(update.pv[1].actions.some(action=>action.t==='move'));
+    playLine(state,update.pv);
+  }
+});
+
+test('running out of search before the next full reply retains the completed round',()=>{
+  const state=G.freshState();
+  const settings={timeMs:5000,balancedReplies:true};
+  const capped=S.analyze(state,{...settings,maxDepth:3});
+  const updates=[];
+  const stopped=S.analyze(state,{...settings,maxDepth:4,maxNodes:capped.nodes+1},update=>updates.push(update));
+  assert.equal(capped.completedDepth,2);
+  assert.equal(stopped.aborted,true);
+  assert.deepEqual(updates.map(update=>update.completedDepth),[2]);
+  assert.equal(stopped.completedDepth,2);
+  assert.equal(stopped.score,capped.score);
+  assert.deepEqual(stopped.pv,capped.pv);
 });
 
 test('a time-limited search retains a legal fallback and reports completed depth',()=>{

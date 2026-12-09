@@ -52,6 +52,7 @@
     const timeMs = Math.max(1, Number(options.timeMs) || 500);
     const deadline = started + timeMs;
     const maxDepth = Math.max(1, Math.min(24, options.maxDepth || 24));
+    const balancedReplies = options.balancedReplies === true;
     const beamWidth = Math.max(1, Math.min(80, options.beamWidth || 8));
     const rootWidth = Math.max(1, Math.min(80, options.rootWidth || 8));
     const innerWidth = Math.max(1, Math.min(80, options.innerWidth || Math.max(4, Math.ceil(rootWidth / 2))));
@@ -270,7 +271,9 @@
       const layerWidth = ply === 0 ? rootBeam : beamWidth;
       const tableKey = key + ':' + width + ':' + layerWidth;
       const entry = table.get(tableKey);
-      if (entry && entry.depth >= depth) {
+      // An entry from the opposite horizon can still order the turns. Its
+      // value ends with the other player and cannot score a balanced round.
+      if (entry && entry.depth >= depth && (!balancedReplies || (entry.depth - depth) % 2 === 0)) {
         const score = isMate(entry.score) ? entry.score - Math.sign(entry.score) * ply : entry.score;
         if (entry.flag === 'exact' || (entry.flag === 'lower' && score >= beta) ||
           (entry.flag === 'upper' && score <= alpha)) {
@@ -325,11 +328,16 @@
     for (let depth = 1; depth <= maxDepth; depth++) {
       try {
         const found = search(state, rootKey, depth, -Infinity, Infinity, 0, rootBeam);
-        completed = { score: found.score, depth, completedDepth: depth, pv: found.pv,
-          bestTurn: found.pv[0]?.actions || fallback };
-        if (onProgress) onProgress(result());
+        const immediate = Math.abs(found.score) === E.WIN_SCORE;
+        // The odd iteration improves move ordering. Its last ordinary turn
+        // has no full-width reply, so keep the previous round's score and PV.
+        if (!balancedReplies || depth % 2 === 0 || immediate) {
+          completed = { score: found.score, depth, completedDepth: depth, pv: found.pv,
+            bestTurn: found.pv[0]?.actions || fallback };
+          if (onProgress) onProgress(result());
+        }
         // No search can find a faster win than a legal win on this turn.
-        if (Math.abs(found.score) === E.WIN_SCORE) break;
+        if (immediate) break;
         // A losing line in a selective search merits a wider look at defenses.
         if (isMate(found.score) && signFor(state.turn) * found.score < 0) rootBeam = Math.min(80, rootBeam * 2);
       } catch (error) {

@@ -7,9 +7,7 @@ self.onmessage = function (event) {
   const requestId = message.requestId;
   try {
     const state = ContactRules.snapshot(message.state);
-    const initial = ContactEvaluation.evaluate(state);
-    self.postMessage({type:'progress', requestId, result:{score:initial.score, depth:0, nodes:0, elapsedMs:0, pv:[], bestTurn:[], selective:true}});
-    const result = ContactEngine.analyze(state, message.options || {}, update => {
+    const result = ContactEngine.analyze(state, {...message.options, balancedReplies:true}, update => {
       self.postMessage({type:'progress', requestId, result:update});
     });
     self.postMessage({type:'result', requestId, result});

@@ -96,7 +96,8 @@ test('standalone preview serves its browser engine and setups without authentica
       ],
     });
     state.budget={moves:0,rotate:false,attack:false};
-    context.self.onmessage({data:{type:'analyze',requestId:1,state,options:{maxDepth:1}}});
+    context.self.onmessage({data:{type:'analyze',requestId:1,state,options:{maxDepth:2}}});
+    assert.deepEqual(messages.filter(message=>message.type==='progress').map(message=>message.result.completedDepth),[2]);
     const reply=messages.at(-1);
     assert.equal(reply.type,'result');
     assert.equal(reply.result.winningLine,1);

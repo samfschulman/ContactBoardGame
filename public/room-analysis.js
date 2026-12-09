@@ -42,7 +42,11 @@
       }
       if(notice){notice.hidden=true;notice.textContent='';}
       if(timingNote)timingNote.hidden=false;
-      panel.setAccess(true);panel.setPosition(access.position,view||{});
+      const {position}=access;
+      const liveBudget=!position.over&&state.turn===position.turn?state.budget:null;
+      const hold=!!liveBudget&&(liveBudget.moves!==position.budget.moves||
+        liveBudget.rotate!==position.budget.rotate||liveBudget.attack!==position.budget.attack);
+      panel.setAccess(true);panel.setPosition(position,{...view,hold});
       return access;
     }
     clear();

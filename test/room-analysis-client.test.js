@@ -44,7 +44,7 @@ function controller() {
   return { panel, notice, adapter: RoomAnalysis.create({ panel, notice }) };
 }
 
-test('live movement, rotation, capture and undo never change the committed analysis input', () => {
+test('movement, rotation and capture hold the committed analysis until the last action is undone', () => {
   const { committed, frame } = fixture();
   const variants = [clone(frame), clone(frame), clone(frame), clone(frame)];
   variants[0].pieces[0].r += 1;
@@ -58,7 +58,7 @@ test('live movement, rotation, capture and undo never change the committed analy
   variants[2].budget.attack = false;
   variants[3].pieces = clone(frame.pieces); // A live undo returns a different frame to the original board.
   const { adapter, panel } = controller();
-  for (const variant of variants) {
+  for (const [index, variant] of variants.entries()) {
     const before = JSON.stringify(variant);
     freezeDeep(variant);
     const resolved = RoomAnalysis.resolve(variant);
@@ -69,6 +69,7 @@ test('live movement, rotation, capture and undo never change the committed analy
     assert.equal(panel.allowed, true);
     assert.equal(key(panel.position), key(committed));
     assert.equal(panel.view.flipped, true);
+    assert.equal(panel.view.hold, index < 3);
     assert.equal(JSON.stringify(variant), before);
   }
 });
@@ -118,6 +119,7 @@ test('terminal Black winner zero overlays metadata on a detached committed board
   const { committed, frame } = fixture();
   frame.pieces[0].r = 5;
   frame.pieces[0].c = 4;
+  frame.budget.moves = 0;
   frame.over = true;
   frame.winner = 1; // Only the server analysis metadata is authoritative to the adapter.
   frame.analysis.over = true;
@@ -134,6 +136,7 @@ test('terminal Black winner zero overlays metadata on a detached committed board
   adapter.update(frame);
   assert.equal(panel.position.over, true, 'the panel must receive a terminal snapshot so it cancels search');
   assert.equal(panel.position.winner, 0);
+  assert.equal(panel.view.hold, false);
   assert.deepEqual(panel.position.pieces, committed.pieces);
 
   const denied = { ...frame, analysis: { allowed: false, over: true, winner: 0 } };
@@ -164,6 +167,9 @@ test('an agreed draw overlays the result without analyzing the unfinished live t
   assert.equal(resolved.position.winner, null);
   assert.deepEqual(resolved.position.pieces, committed.pieces);
   assert.equal(frame.analysis.position.draw, false);
+  const { adapter, panel } = controller();
+  adapter.update(frame);
+  assert.equal(panel.view.hold, false);
 });
 
 test('role or room clearing removes old access; re-enabling waits for a fresh authorized snapshot', () => {
@@ -180,12 +186,22 @@ test('role or room clearing removes old access; re-enabling waits for a fresh au
   assert.equal(panel.allowed, false);
   assert.equal(panel.position, null);
   const nextCommitted = Rules.applyAction(committed, { t: 'endTurn' });
-  const fresh = { ...frame, analysis: { allowed: true, revision: 9, position: nextCommitted, over: false, winner: null } };
+  const fresh = { ...frame, ...clone(nextCommitted), analysis: { allowed: true, revision: 9, position: nextCommitted, over: false, winner: null } };
   adapter.update(fresh, { flipped: false });
   assert.equal(panel.allowed, true);
   assert.equal(key(panel.position), key(nextCommitted));
   assert.notEqual(key(panel.position), key(committed), 'the new committed turn/budget must be forwarded even if no piece moved');
   assert.equal(panel.view.flipped, false);
+  assert.equal(panel.view.hold, false);
+});
+
+test('missing live budget still lets the panel analyze the authorized position', () => {
+  const { committed, frame } = fixture();
+  delete frame.budget;
+  const { adapter, panel } = controller();
+  adapter.update(frame);
+  assert.equal(key(panel.position), key(committed));
+  assert.equal(panel.view.hold, false);
 });
 
 test('browser UMD and Node adapters resolve the same committed position and deny absent permission', () => {

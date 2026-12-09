@@ -29,6 +29,7 @@
     const delay = options.debounceMs === undefined ? 100 : options.debounceMs;
     const alwaysEnabled=options.alwaysEnabled===true;
     let worker=null, timer=null, requestId=0, state=null, key=null, flipped=false, result=null;
+    let hold=false, pending=null, finished=false;
     let allowed=options.allowed === undefined ? true : !!options.allowed;
     let enabled=true, timeMs=1000;
     try { if(storage){if(!alwaysEnabled)enabled=storage.getItem('contact.analysis.enabled')!=='false';timeMs=+THINK_TIMES.find(t=>String(t)===storage.getItem('contact.analysis.time'))||1000;} } catch {}
@@ -72,21 +73,36 @@
       controls.suggestion.textContent=lines.length?'Suggested: '+lines[0].text:'';
       for(const line of lines){const li=doc.createElement('li');li.textContent=(line.player===0?'Black: ':'White: ')+line.text;controls.line.appendChild(li);}
     }
+    function showStatus() {
+      const depth=result.completedDepth??result.depth;
+      controls.status.textContent=depth+' turn'+(depth===1?'':'s')+' searched'+
+        (hold?' · updates after End Turn':finished?'':' · thinking…');
+    }
     function display(update, complete) {
       if(!allowed||!enabled||!update || !Number.isFinite(update.score))return;
-      result=update;
+      const depth=update.completedDepth??update.depth??0;
       const winningLine=update.winningLine===0||update.winningLine===1;
+      const immediate=depth===1&&winningLine&&update.winIn===1&&update.winningLine===state.turn;
+      if(!immediate && (depth<2 || depth%2!==0)){
+        if(complete&&!result){
+          controls.score.textContent='—';
+          controls.status.textContent='Reply search incomplete';
+          setBar(0,null,'Evaluation pending a full reply');
+        }
+        return;
+      }
+      if(hold&&result){pending={update,complete};return;}
+      result=update;finished=complete;
       const winner=update.winningLine===0?'Black':'White';
       const winText=winningLine ? winner+' winning line'+(update.winIn ? ' in '+update.winIn : '') : '';
       controls.score.textContent=winText || (update.score>0?'+':'')+(update.score/10).toFixed(1);
       controls.score.title=winningLine && update.winIn ? winText+(update.winIn===1?' turn':' turns') : advantageText(update.score);
-      const depth=update.completedDepth===undefined?(update.depth||0):update.completedDepth;
-      controls.status.textContent=(depth?depth+' turn'+(depth===1?'':'s')+' searched':'Static estimate')+(complete?'':' · thinking…');
+      showStatus();
       controls.status.classList.remove('analysis-error');
       setBar(update.score,null,controls.score.title);showLine();
     }
     function refresh() {
-      stop();result=null;controls.line.replaceChildren();controls.suggestion.textContent='';
+      stop();result=null;pending=null;controls.line.replaceChildren();controls.suggestion.textContent='';
       controls.score.title='';controls.status.classList.remove('analysis-error');visibility();
       if(!allowed){controls.score.textContent='—';controls.status.textContent='Analysis unavailable';setBar(0,null);return;}
       if(!enabled){controls.score.textContent='—';controls.status.textContent='Analysis off';setBar(0,null);return;}
@@ -120,18 +136,27 @@
       next=!!next;
       if(next===allowed){visibility();return;}
       allowed=next;
-      if(!allowed){state=null;key=null;flipped=false;}
+      if(!allowed){state=null;key=null;flipped=false;hold=false;}
       refresh();
     }
     function setPosition(next, view) {
       if(!allowed)return;
       const nextFlip=!!(view&&view.flipped),newKey=next?positionKey(next):null;
-      const changed=newKey!==key;state=next;key=newKey;flipped=nextFlip;
+      const changed=newKey!==key, flipChanged=nextFlip!==flipped, wasHeld=hold;
+      state=next;key=newKey;flipped=nextFlip;hold=!!(view&&view.hold);
       bar.dataset.flipped=String(flipped);
-      if(changed)refresh();else if(result)showLine();
+      if(changed)refresh();
+      else if(wasHeld&&!hold&&pending){
+        const {update,complete}=pending;
+        pending=null;
+        display(update,complete);
+      }else if(result){
+        if(wasHeld!==hold)showStatus();
+        if(flipChanged)showLine();
+      }
     }
     refresh();
-    return {setPosition,setAccess,destroy(){stop();state=null;key=null;result=null;},getState(){return{allowed,enabled,timeMs,requestId,key,result};}};
+    return {setPosition,setAccess,destroy(){stop();state=null;key=null;result=null;pending=null;},getState(){return{allowed,enabled,timeMs,requestId,key,result};}};
   }
   return {create,snapshot,positionKey,coordinate,formatLine,advantageText,THINK_TIMES};
 });

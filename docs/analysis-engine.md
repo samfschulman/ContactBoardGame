@@ -13,8 +13,8 @@ node scripts/analysis-preview.js
 ```
 
 Open `http://127.0.0.1:8787`. Choose a preset, edit a position, play both sides,
-step backward or forward through actions and turns, flip the board, and change thinking time. The
-sandbox binds to loopback only and does not use the multiplayer login flow. Set
+use **Undo** and **Redo**, flip the board, and change thinking time. The sandbox
+binds to loopback only and does not use the multiplayer login flow. Set
 `ANALYSIS_PREVIEW_PORT` to change its port.
 
 The existing multiplayer app still starts with `npm start` and its normal OIDC
@@ -37,20 +37,26 @@ Presets include the original layout, the Git three-lancer layout, the wider
 three-lancer layout from the sketch, the earlier one-lancer trial with fast wings,
 and an empty board. Loading a preset or clearing the board starts a new position.
 
-**Play** mode follows the shared game rules for both sides. Back/forward history
-includes End Turn, rotations and captures. Playing a different action after going
-back replaces the abandoned continuation. Restart returns to the edited starting
-position; switching back to Edit lets you change the currently displayed position.
+**Play** mode follows the shared game rules for both sides. Select a piece to
+see its moves and captures. Click the selected piece again to choose a rotation,
+then click an adjacent square to face it. **Undo** and **Redo** step through
+actions, including End Turn. Playing a different action after undoing starts a
+new continuation. Switching to Edit lets you change the displayed position.
 
-The evaluation bar is always visible in **both modes** and updates after edits or
-play actions. It ignores a saved multiplayer "analysis off" preference without
-changing that preference. Multiplayer rooms retain their separate permissions and
-End Turn-only evaluation behavior.
+The evaluation bar stays beside the board and the engine panel sits in the
+right column. Edit updates the evaluation as you arrange pieces. During Play,
+analysis holds while you move, rotate, or capture and updates after **End Turn**.
+An actual game result appears immediately. Multiplayer rooms retain their
+separate evaluation permissions.
 
 The thinking-time menu offers 0.5, 1, 3, 5, 10, 15 and 30 seconds, plus one minute.
 The engine deepens until the time budget expires or it reaches the 24-turn
-safety limit. A verified win on the current turn can finish the search early.
-Changing a position cancels the previous search immediately.
+safety limit. Both browser panels show scores after paired full turns at depths
+2, 4, 6 and beyond, so both players get a regular turn at the end of each
+completed round. If the first full reply is still incomplete at the time
+limit, the panel leaves the score blank. A verified win on the current turn
+can appear immediately. Changing the analysis position cancels the previous
+search.
 
 ### Notation and move history
 
@@ -66,9 +72,9 @@ Rotations identify the piece's current square and append `<` for counterclockwis
 `>` for clockwise, or `V` for a half turn: `Ce3<`, `Ce3>`, `Ce3V`. These directions
 are relative to the piece's previous facing, regardless of the board view.
 
-Play history and engine suggestions use the same pure `public/notation.js` module.
-History includes End Turn as an explicit action so budgets and side changes can
-be reviewed along with piece actions.
+Play history and engine suggestions use the same `public/notation.js` module.
+The move history groups each player's moves, captures, and rotation on one row
+per turn. Turns without a piece action are omitted.
 
 ## Multiplayer evaluation controls
 
@@ -81,11 +87,10 @@ Starting a new game in the room preserves its evaluation setting.
 
 The multiplayer panel analyzes the initial position, then only snapshots committed
 by **End Turn**. Moving, rotating, attacking and undoing do not change its input or
-restart its search. A spectator joining midway through a turn receives the same
-last committed position. Re-enabling a viewer's toggle uses the latest committed
-position. An actual game result cancels analysis and displays the winner or a
-neutral **Draw** immediately; this does not analyze an unfinished turn. The
-standalone sandbox intentionally analyzes partial turns to support experimentation.
+restart its search. Any visible result stays in place during an unfinished turn.
+A spectator joining midway through a turn receives the last committed position.
+Re-enabling a viewer's toggle uses that position. An actual game result cancels
+analysis and displays the winner or a neutral **Draw** immediately.
 
 The setting controls this app's built-in evaluation. Game positions and the engine
 remain public; it cannot prevent a player from running a separate analysis tool.
@@ -151,6 +156,7 @@ const state = Game.freshState();
 const result = Engine.analyze(state, {
   timeMs: 1000,
   maxDepth: 4,
+  balancedReplies: true,
   beamWidth: 10,
   rootWidth: 6,
   innerWidth: 4,
@@ -167,6 +173,11 @@ const next = Rules.applyAction(state, result.bestTurn[0]);
 The browser UMD globals are `ContactGame`, `ContactRules`,
 `ContactEvaluation`, `ContactEngine` and `ContactAnalysisPanel`. `analyze()` is
 synchronous and should run in a Worker, rather than on the UI thread.
+Programmatic callers can opt into paired-depth results with
+`balancedReplies: true`. The browser worker always enables this option. With it
+enabled, the engine reports the deepest completed turn pair or a verified
+current-turn win. If no pair finishes, `completedDepth` remains zero and the
+returned score is the static fallback.
 
 `result` includes the Black-positive raw score, `completedDepth`, node and
 generated-action counts, elapsed time, whether the search was interrupted,

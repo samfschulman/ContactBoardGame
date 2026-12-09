@@ -107,6 +107,8 @@ function fixture(t, options = {}) {
     querySelectorAll() { return []; }
   };
   document.body = new FakeElement(document, 'body');
+  document.addEventListener = (...args) => document.body.addEventListener(...args);
+  document.removeEventListener = (...args) => document.body.removeEventListener(...args);
   const evaluations = [], panel = {
     setPosition(position, view) { evaluations.push({position:clone(position), view:clone(view || {})}); },
     destroy() {}
@@ -144,6 +146,7 @@ test('the analysis board creates its panel permanently enabled in Edit and Play'
   }}});
   assert.equal(panelOptions.alwaysEnabled, true);
   assert.equal(f.controller.getState().mode, 'edit');
+  assert.equal(f.document.getElementById('analysis-board-app').dataset.mode, 'edit');
   assert.ok(positions.length > 0);
   const before = positions.length;
   f.controller.clearBoard();
@@ -151,6 +154,7 @@ test('the analysis board creates its panel permanently enabled in Edit and Play'
   place(f, 0, 'kicker', 3, 3, 2);
   normalPlay(f);
   assert.equal(f.controller.getState().mode, 'play');
+  assert.equal(f.document.getElementById('analysis-board-app').dataset.mode, 'play');
   assert.equal(f.control('eval-bar').hidden, false);
 });
 
@@ -159,6 +163,7 @@ test('Edit evaluates placements, free moves, rotation and deletion immediately',
   c.clearBoard();
   assert.equal(c.getState().mode, 'edit');
   assert.equal(lastEvaluation(f).position.pieces.filter(p => !p.removed).length, 0);
+  assert.equal(lastEvaluation(f).view.hold, false);
   const piece = place(f, 0, 'lancer', 3, 2, 1);
   assert.equal(Game.pieceAt(lastEvaluation(f).position, 3, 2).facing, 1);
   c.selectSquare(6, 7);
@@ -171,13 +176,14 @@ test('Edit evaluates placements, free moves, rotation and deletion immediately',
   assert.equal(f.control('eval-bar').hidden, false);
 });
 
-test('DOM move, End Turn, Back and Forward restore complete action states', t => {
+test('Play keeps analyzing the last completed turn through moves and history navigation', t => {
   const f = fixture(t), c = f.controller;
   c.clearBoard();
   const piece = place(f, 0, 'kicker', 3, 3, 2);
   place(f, 1, 'kicker', 8, 6, 0);
   normalPlay(f);
   const baseline = c.getState().position;
+  assert.equal(lastEvaluation(f).view.hold, false);
   const grid = f.control('grid');
   grid.children[3 * Game.COLS + 3].click();
   grid.children[4 * Game.COLS + 3].click();
@@ -185,26 +191,38 @@ test('DOM move, End Turn, Back and Forward restore complete action states', t =>
   assert.equal(Game.pieceAt(moved, 4, 3).id, piece.id);
   assert.equal(moved.budget.moves, 1);
   assert.deepEqual(moved.moved, [piece.id]);
-  assert.deepEqual(lastEvaluation(f).position, moved);
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.equal(lastEvaluation(f).view.hold, true);
+  c.flip();
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.deepEqual(lastEvaluation(f).view, {flipped:true,hold:true});
   f.control('end-turn').click();
   const ended = c.getState().position;
   assert.equal(ended.turn, 1);
   assert.equal(ended.budget.moves, 2);
   assert.deepEqual(ended.moved, []);
+  assert.deepEqual(lastEvaluation(f).position, ended);
+  assert.equal(lastEvaluation(f).view.hold, false);
   assert.equal(c.getState().historyLength, 3);
   f.control('back').click();
   assert.deepEqual(c.getState().position, moved);
-  assert.deepEqual(lastEvaluation(f).position, moved);
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.equal(lastEvaluation(f).view.hold, true);
   f.control('back').click();
   assert.deepEqual(c.getState().position, baseline);
+  assert.equal(lastEvaluation(f).view.hold, false);
   f.control('forward').click();
   assert.deepEqual(c.getState().position, moved);
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.equal(lastEvaluation(f).view.hold, true);
   f.control('forward').click();
   assert.deepEqual(c.getState().position, ended);
+  assert.deepEqual(lastEvaluation(f).position, ended);
+  assert.equal(lastEvaluation(f).view.hold, false);
   assert.equal(c.getState().canRedo, false);
 });
 
-test('a new action after Back discards the future and Restart restores the play baseline', t => {
+test('a new action after Undo discards the future and Undo can return to the starting board', t => {
   const f = fixture(t), c = f.controller;
   c.clearBoard();
   const piece = place(f, 0, 'kicker', 2, 2, 2);
@@ -218,13 +236,17 @@ test('a new action after Back discards the future and Restart restores the play 
   const branch = c.getState().position;
   assert.equal(branch.turn, 0);
   assert.equal(branch.budget.rotate, false);
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.equal(lastEvaluation(f).view.hold, true);
   assert.equal(c.getState().canRedo, false);
   c.redo();
   assert.deepEqual(c.getState().position, branch);
-  c.restart();
+  c.undo();
+  c.undo();
   assert.deepEqual(c.getState().position, baseline);
-  assert.equal(c.getState().historyLength, 1);
+  assert.deepEqual(lastEvaluation(f).position, baseline);
   assert.equal(c.getState().canUndo, false);
+  assert.equal(c.getState().canRedo, true);
 });
 
 test('capture history survives entering Edit and adding a replacement uses a fresh ID', t => {
@@ -233,14 +255,18 @@ test('capture history survives entering Edit and adding a replacement uses a fre
   const attacker = place(f, 0, 'kicker', 4, 4, 1);
   const victim = place(f, 1, 'sprinter', 4, 5, 2);
   normalPlay(f);
+  const baseline = c.getState().position;
   c.play({t:'attack', id:attacker.id, r:4, c:5});
   const captured = c.getState().position;
   assert.equal(captured.pieces.find(p => p.id === victim.id).removed, true);
   assert.equal(captured.budget.attack, false);
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.equal(lastEvaluation(f).view.hold, true);
   c.undo();
   assert.equal(Game.pieceAt(c.getState().position, 4, 5).id, victim.id);
   c.redo();
   assert.deepEqual(c.getState().position, captured);
+  assert.deepEqual(lastEvaluation(f).position, baseline);
   c.editCurrent();
   const editing = c.getState().position;
   assert.equal(editing.pieces.find(p => p.id === victim.id).removed, true);
@@ -274,26 +300,32 @@ test('flip maps displayed clicks and facings while preserving the canonical posi
   assert.equal(Game.pieceAt(c.getState().position, 10, 8), undefined);
 });
 
-test('history uses absolute notation, stays stable on flip, and its buttons jump to positions', t => {
+test('move history groups actions into read-only turn rows and omits passes', t => {
   const f = fixture(t), c = f.controller;
   c.clearBoard();
-  const piece = place(f, 0, 'kicker', 9, 0, 0);
+  const black = place(f, 0, 'kicker', 9, 0, 0);
+  const white = place(f, 1, 'kicker', 6, 8, 2);
   normalPlay(f);
-  const baseline = c.getState().position;
-  c.play({t:'move', id:piece.id, r:8, c:0});
+  const history = f.control('history');
+  const rows = () => history.querySelectorAll('.history-turn').map(row=>row.children.map(child=>child.textContent));
+  assert.deepEqual(rows(), []);
+  c.play({t:'move', id:black.id, r:8, c:0});
+  c.play({t:'rotate', id:black.id, dir:1});
+  assert.deepEqual(rows(), [['Black','Ka3 · Ka3>']]);
   c.play({t:'endTurn'});
-  const history = c.getState().history;
-  assert.ok(history.some(entry => entry.label.includes('Ka3')));
-  const labels = history.map(entry => entry.label);
+  c.play({t:'endTurn'});
+  c.play({t:'move', id:black.id, r:7, c:0});
+  c.play({t:'endTurn'});
+  c.play({t:'move', id:white.id, r:7, c:8});
+  const line = [['Black','Ka3 · Ka3>'],['Black','Ka4'],['White','Ki4']];
+  assert.deepEqual(rows(), line);
+  assert.deepEqual(history.querySelectorAll('button'), []);
   c.flip();
-  assert.deepEqual(c.getState().history.map(entry => entry.label), labels);
-  const first = f.control('history').querySelectorAll('button').find(button => button.dataset.historyIndex === '0');
-  assert.ok(first, 'a start-position history button is rendered');
-  first.click();
-  assert.deepEqual(c.getState().position, baseline);
-  assert.equal(c.getState().historyIndex, 0);
-  assert.equal(c.getState().canRedo, true);
-  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.deepEqual(rows(), line);
+  f.control('back').click();
+  assert.deepEqual(rows(), line.slice(0, -1));
+  f.control('forward').click();
+  assert.deepEqual(rows(), line);
 });
 
 test('a winning edited board can enter Play, return to Edit and resume after removing a goal holder', t => {
@@ -314,6 +346,27 @@ test('a winning edited board can enter Play, return to Edit and resume after rem
   assert.equal(f.control('end-turn').disabled, false);
   f.control('end-turn').click();
   assert.equal(c.getState().position.turn, 1);
+});
+
+test('winning an objective game updates the eval immediately before End Turn', t => {
+  const f = fixture(t), c = f.controller;
+  c.clearBoard();
+  const [first, second, last] = Game.OBJECTIVES;
+  for (const [r, col] of [first, second]) place(f, 0, 'kicker', r, col, 2);
+  const mover = place(f, 0, 'kicker', last[0]-1, last[1], 2);
+  normalPlay(f);
+  const baseline = c.getState().position;
+
+  c.play({t:'move',id:mover.id,r:last[0],c:last[1]});
+  const won = c.getState().position;
+  assert.equal(won.over, true);
+  assert.equal(won.winner, 0);
+  assert.deepEqual(lastEvaluation(f).position, won);
+  assert.equal(lastEvaluation(f).view.hold, false);
+  c.undo();
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  c.redo();
+  assert.deepEqual(lastEvaluation(f).position, won);
 });
 
 test('presets replace the board and old history; an empty preset evaluates and stays editable', t => {
@@ -348,4 +401,74 @@ test('an illegal play action leaves the line, position and evaluation intact', t
   assert.equal(c.getState().historyIndex, before.historyIndex);
   assert.deepEqual(lastEvaluation(f).position, before.position);
   assert.match(f.control('notice').textContent, /illegal move/i);
+});
+
+test('a second click on a current-side piece previews and commits a flipped Play rotation', t => {
+  const f = fixture(t), c = f.controller;
+  c.clearBoard();
+  const piece = place(f, 0, 'lancer', 4, 4, 2);
+  place(f, 1, 'blocker', 4, 3, 0);
+  normalPlay(f);
+  c.flip();
+  const baseline = c.getState().position;
+  const grid = f.control('grid');
+  const square = (r, c) => grid.children.find(node => +node.dataset.row === r && +node.dataset.col === c);
+
+  square(4, 3).click();
+  square(4, 3).click();
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 0, 'the other side cannot rotate');
+  square(4, 4).click();
+  assert.ok(grid.querySelectorAll('.is-move').length);
+  square(4, 4).click();
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 4);
+  assert.equal(grid.querySelectorAll('.is-move').length, 0);
+
+  const occupiedTarget = square(4, 3);
+  assert.match(occupiedTarget.getAttribute('aria-label'), /rotate Lancer east/);
+  occupiedTarget.dispatch('mouseenter');
+  assert.equal(square(4, 4).querySelector('img').style.transform, 'rotate(90deg)');
+  assert.deepEqual(c.getState().position, baseline);
+  occupiedTarget.dispatch('mouseleave');
+  assert.equal(square(4, 4).querySelector('img').style.transform, 'rotate(0deg)');
+
+  occupiedTarget.click();
+  const after = c.getState();
+  assert.equal(Game.pieceAt(after.position, 4, 4).facing, 3);
+  assert.equal(Game.pieceAt(after.position, 4, 3).owner, 1);
+  assert.equal(after.position.budget.rotate, false);
+  assert.deepEqual(after.history.at(-1).action, {t:'rotate',id:piece.id,dir:3});
+  assert.deepEqual(lastEvaluation(f).position, baseline);
+  assert.equal(lastEvaluation(f).view.hold, true);
+  square(4, 4).click();
+  square(4, 4).click();
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 0, 'only one rotation per turn');
+});
+
+test('Escape and a nonadjacent click cancel rotation without spending the action', t => {
+  const f = fixture(t), c = f.controller;
+  c.clearBoard();
+  const piece = place(f, 0, 'kicker', 0, 0, 2);
+  normalPlay(f);
+  const grid = f.control('grid');
+  const square = (r, c) => grid.children[r * Game.COLS + c];
+  const baseline = c.getState().position;
+
+  square(0, 0).click();
+  square(0, 0).click();
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 2, 'corner pieces get in-bounds targets');
+  f.document.body.dispatch('keydown', {key:'Escape'});
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 0);
+  assert.equal(c.getState().selectedId, piece.id);
+  square(0, 0).click();
+  square(0, 2).click();
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 0);
+  assert.deepEqual(c.getState().position, baseline, 'the nonadjacent click cancels instead of moving');
+  assert.equal(c.getState().historyLength, 1);
+
+  square(0, 0).click();
+  f.control('end-turn').click();
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 0);
+  f.control('back').click();
+  square(0, 0).click();
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 0, 'history navigation clears rotation selection');
 });
