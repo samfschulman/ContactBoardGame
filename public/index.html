@@ -14,10 +14,10 @@
   button.pulse{animation:btnPulse 1s ease-in-out infinite}
   @keyframes btnPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,193,7,0)}50%{transform:scale(1.08);box-shadow:0 0 0 6px rgba(255,193,7,.35)}}
 
-  /* ---- Login bar (upper right corner) ---- */
-  #loginBar{position:fixed;top:10px;right:10px;z-index:100;display:flex;align-items:center;gap:10px;font-size:13px;background:rgba(34,34,34,0.88);padding:6px 14px;border-radius:6px;border:1px solid #3a3a3a}
-  #loginBar .userName{color:#90caf9;font-weight:600}
-  #loginBar a{color:#1e88e5;text-decoration:none;cursor:pointer}
+  /* ---- Inline login info (used in top bar and lobby) ---- */
+  .loginInline{display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;flex-shrink:0}
+  .loginInline .userName{color:#90caf9;font-weight:600}
+  .loginInline a{color:#1e88e5;text-decoration:none;cursor:pointer}
 
   /* ---- Lobby ---- */
   #lobby{width:100%;max-width:600px}
@@ -127,11 +127,11 @@
 </head>
 <body>
 <h1>Contact</h1>
-<div id="loginBar"></div>
 <div id="status">Connecting…</div>
 
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
+  <div id="lobbyLogin" class="loginInline" style="justify-content:flex-end;margin-bottom:10px"></div>
   <button id="createBtn">Create Room</button>
   <h2>Open Rooms</h2>
   <div id="roomList"></div>
@@ -146,6 +146,7 @@
       <button id="closeBtn" class="hidden" style="background:#ff9800">Close Room</button>
       <button id="leaveBtn" style="background:#e53935">Leave Room</button>
     </div>
+    <div id="topBarLogin" class="loginInline"></div>
   </div>
   <div id="clockBar" class="hidden">
     <div class="clockChip" id="clockTop"><span class="clockName"></span><span class="clockTime"></span></div>
@@ -256,13 +257,18 @@ async function checkAuth() {
 }
 
 function renderLoginBar() {
-  const bar = document.getElementById('loginBar');
-  if (loggedIn) {
-    bar.innerHTML = '<span>Logged in as <span class="userName">' + myDisplayName + '</span></span> <a id="logoutLink">Log out</a>';
-    document.getElementById('logoutLink').addEventListener('click', () => { window.location.href = '/auth/logout'; });
-  } else {
-    bar.innerHTML = '<a id="loginLink" style="color:#1e88e5;cursor:pointer;font-weight:600">Log in with SSO</a>';
-    document.getElementById('loginLink').addEventListener('click', () => { window.location.href = '/auth/login'; });
+  const html = loggedIn
+    ? '<span>Logged in as <span class="userName">' + myDisplayName + '</span></span> <a class="logoutLink">Log out</a>'
+    : '<a class="loginLink" style="font-weight:600">Log in with SSO</a>';
+  for (const id of ['topBarLogin', 'lobbyLogin']) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.innerHTML = html;
+      const link = el.querySelector(loggedIn ? '.logoutLink' : '.loginLink');
+      if (link) link.addEventListener('click', () => {
+        window.location.href = loggedIn ? '/auth/logout' : '/auth/login';
+      });
+    }
   }
 }
 
