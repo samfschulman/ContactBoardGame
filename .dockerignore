@@ -1,0 +1,13 @@
+# Everything the container doesn't need at runtime.
+# Keep this in sync with the Dockerfile's COPY . . — the host's node_modules
+# would otherwise be copied over the image's production install.
+.git
+.github
+node_modules
+/python
+/print
+original_setup.json
+new_setup.json
+k8s.yaml
+*.log
+.DS_Store

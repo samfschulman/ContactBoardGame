@@ -134,11 +134,7 @@ function checkWin(s){
   return false;
 }
 
-function hasAttack(s, player){
-  return s.pieces.some(x => !x.removed && x.owner===player && attackOptions(s,x).length);
-}
-
-function budgetFor(p, first){
+function budgetFor(first){
   return first ? {moves:1, rotate:true, attack:true}
                : {moves:2, rotate:true,  attack:true };
 }
@@ -150,7 +146,7 @@ function freshState(setup){
     facing: (p.facing === undefined) ? (p.owner === 0 ? 2 : 0) : p.facing,
     removed: false,
   }));
-  return { pieces, turn:0, firstTurn:[true,false], budget:budgetFor(0,true),
+  return { pieces, turn:0, firstTurn:[true,false], budget:budgetFor(true),
            moved:[], winner:null, over:false, objectives: s.objectives || OBJECTIVES };
 }
 
@@ -158,14 +154,14 @@ function endTurn(s){
   if(s.over) return;
   s.firstTurn[s.turn] = false;
   s.turn = 1 - s.turn;
-  s.budget = budgetFor(s.turn, s.firstTurn[s.turn]);
+  s.budget = budgetFor(s.firstTurn[s.turn]);
   s.moved = [];
 }
 
 module.exports = {
   ROWS, COLS, OBJECTIVES, DR, DC, TYPES,
   inB, shieldDirs, occupied, pieceAt,
-  moveOptions, attackOptions, checkWin, hasAttack,
+  moveOptions, attackOptions, checkWin,
   budgetFor, freshState, endTurn,
   DEFAULT_SETUP, validateSetup,
 };

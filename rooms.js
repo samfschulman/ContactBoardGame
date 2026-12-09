@@ -37,7 +37,7 @@ class RoomManager {
   create(name, hostUserId, hostDisplayName, newState) {
     let code = genRoomCode();
     while (this.rooms.has(code)) code = genRoomCode();
-    const room = new Room(code, name, hostUserId, hostDisplayName, newState);
+    const room = new Room(code, name, hostUserId, hostDisplayName);
     room.state = newState;
     this.rooms.set(code, room);
     this.userRooms.set(hostUserId, code);
