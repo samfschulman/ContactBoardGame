@@ -64,7 +64,11 @@
   #topBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #topBar .statusText{flex:1;text-align:center;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #topBar .barButtons{display:flex;gap:8px;flex-shrink:0}
-  #main{display:flex;gap:18px;align-items:flex-start;justify-content:center;margin-top:4px}
+  #main{display:grid;grid-template-columns:168px max-content 280px;grid-template-rows:auto auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
+  #leftColumn{grid-column:1;grid-row:1/3}
+  #boardArea{grid-column:2;grid-row:1}
+  #controlsArea{grid-column:2;grid-row:2}
+  #rightPanel{grid-column:3;grid-row:1;align-self:stretch}
 
   #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
   #roomLabel{font-size:12px;color:#aaa;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -91,7 +95,14 @@
   .dot.gray.on{background:#9a9a9a}
   .dot.gray.off{background:#404040}
 
-  #board{position:relative;display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(11,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
+  /* ---- Board coordinate gutters (rank left, file bottom) ---- */
+  #boardFrame{display:grid;grid-template-columns:22px auto;grid-template-rows:auto 22px;width:max-content}
+  #rankGutter{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:2px;padding:4px 6px 4px 0}
+  #fileGutter{grid-column:2;grid-row:2;display:flex;gap:2px;padding:6px 4px 0 4px}
+  .coordLabel{color:#888;font-size:11px;display:flex;align-items:center;justify-content:center;user-select:none;font-variant-numeric:tabular-nums}
+  .rankLabel{width:16px;height:56px}
+  .fileLabel{width:56px;height:16px}
+  #board{position:relative;display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(13,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
   #board.board-locked{pointer-events:none}
   #board.board-locked::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.45);border-radius:6px;z-index:10;pointer-events:none}
   .cell{position:relative;background:#bbb;cursor:pointer}
@@ -105,7 +116,7 @@
   .piece.sel{outline:4px solid #1e88e5;outline-offset:-2px}
   .piece img{width:100%;height:100%;display:block}
 
-  #rightPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;width:280px;display:flex;flex-direction:column;height:620px;overflow:hidden}
+  #rightPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;width:280px;display:flex;flex-direction:column;overflow:hidden}
   #chatHeader{padding:8px 12px;font-weight:600;font-size:13px;border-bottom:1px solid #3a3a3a;color:#aaa}
   #chatMessages{flex:1;overflow-y:auto;padding:8px}
   .chatMsg{margin-bottom:6px;font-size:13px;line-height:1.4;word-wrap:break-word}
@@ -122,8 +133,9 @@
   #chatSend{padding:6px 12px;font-size:13px}
 
   #leftColumn{display:flex;flex-direction:column;gap:12px;width:168px}
-  #boardWrap{display:flex;flex-direction:column}
-  #controls{display:flex;justify-content:space-between;margin-top:12px}
+  #boardArea{display:flex;flex-direction:column}
+  #controlsArea{display:flex;flex-direction:column}
+  #controls{display:flex;justify-content:space-between;margin:12px 0 0 22px}
   #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:200;pointer-events:none}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   #overlayWait{color:#9e9e9e;font-size:14px;margin-top:10px}
@@ -183,8 +195,14 @@
         <button id="offerDraw" disabled>Offer Draw</button>
       </div>
     </div>
-    <div id="boardWrap">
-      <div id="board"></div>
+    <div id="boardArea">
+      <div id="boardFrame">
+        <div id="rankGutter"></div>
+        <div id="board"></div>
+        <div id="fileGutter"></div>
+      </div>
+    </div>
+    <div id="controlsArea">
       <div id="controls">
         <button id="undo" disabled>Undo</button>
         <button id="endTurn" disabled>End Turn</button>
@@ -243,7 +261,7 @@ const PIECE_IMG = {
 
 // ---------- View transform ----------
 const FLIP = () => you === 0;
-const toCanon         = (dr, dc) => FLIP() ? [10-dr, 8-dc] : [dr, dc];
+const toCanon         = (dr, dc) => FLIP() ? [12-dr, 8-dc] : [dr, dc];
 const toDisplayFacing = f        => FLIP() ? (f + 2) % 4 : f;
 const adjDir = (pr,pc,r,c) => { const dr=r-pr, dc=c-pc;
   if(dr===-1&&dc===0) return 0; if(dr===0&&dc===1) return 1;
@@ -513,7 +531,7 @@ document.getElementById('roomNameInput').addEventListener('keydown', (e) => {
 });
 
 // ---------- Game helpers ----------
-const isHome = r => r<2 || r>8;
+const isHome = r => r<2 || r>10;
 const isObj  = (r,c) => (state&&state.objectives||[]).some(([a,b])=>a===r&&b===c);
 const pieceAt = (r,c) => state ? state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c) : null;
 const myTurn = () => state && state.turn===you && !state.over;
@@ -618,7 +636,7 @@ function render(){
   if(!state || !inRoom) return;
   const b=document.getElementById('board'); b.innerHTML='';
   const sel = options ? state.pieces.find(x=>x.id===options.id) : null;
-  for(let dr=0;dr<11;dr++) for(let dc=0;dc<9;dc++){
+  for(let dr=0;dr<13;dr++) for(let dc=0;dc<9;dc++){
     const [r,c] = toCanon(dr, dc);
     const cell=document.createElement('div');
     cell.className='cell '+(isHome(r)?'home':'play');
@@ -657,6 +675,10 @@ function render(){
     });
     b.appendChild(cell);
   }
+  const rg=document.getElementById('rankGutter'),fg=document.getElementById('fileGutter');
+  rg.innerHTML='';fg.innerHTML='';
+  for(let dr=0;dr<13;dr++){const lab=document.createElement('div');lab.className='coordLabel rankLabel';lab.textContent=13-toCanon(dr,0)[0];rg.appendChild(lab);}
+  for(let dc=0;dc<9;dc++){const lab=document.createElement('div');lab.className='coordLabel fileLabel';lab.textContent=String.fromCharCode(97+toCanon(0,dc)[1]);fg.appendChild(lab);}
 
   const st=document.getElementById('topBarStatus'); st.style.color='#eee';
   if(state.over){ st.textContent=winText(); st.style.color='#ffd54f'; }

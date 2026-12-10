@@ -1,7 +1,7 @@
 // ---------- Constants ----------
-const ROWS = 11;
+const ROWS = 13;
 const COLS = 9;
-const OBJECTIVES = [[5, 1], [5, 4], [5, 7]];
+const OBJECTIVES = [[6, 1], [6, 4], [6, 7]];
 const DR = [-1, 0, 1, 0]; // N E S W
 const DC = [0, 1, 0, -1];
 
@@ -17,7 +17,7 @@ const TYPES = {
 // Default starting setup (also the shipped setup.json). Facing 0=N,1=E,2=S,3=W.
 // Blockers carry explicit facings; others would default to facing the play area.
 const DEFAULT_SETUP = {
-  objectives: [[5, 1], [5, 4], [5, 7]],
+  objectives: [[6, 1], [6, 4], [6, 7]],
   pieces: [
     { owner: 0, type: 'kicker', r: 1, c: 1, facing: 2 },
     { owner: 0, type: 'blocker', r: 1, c: 2, facing: 1 },
@@ -31,18 +31,18 @@ const DEFAULT_SETUP = {
     { owner: 0, type: 'sprinter', r: 0, c: 4, facing: 2 },
     { owner: 0, type: 'lancer', r: 0, c: 5, facing: 2 },
     { owner: 0, type: 'sprinter', r: 0, c: 6, facing: 2 },
-    { owner: 1, type: 'kicker', r: 9, c: 1, facing: 0 },
-    { owner: 1, type: 'blocker', r: 9, c: 2, facing: 0 },
-    { owner: 1, type: 'kicker', r: 9, c: 3, facing: 0 },
-    { owner: 1, type: 'crusher', r: 9, c: 4, facing: 0 },
-    { owner: 1, type: 'kicker', r: 9, c: 5, facing: 0 },
-    { owner: 1, type: 'blocker', r: 9, c: 6, facing: 3 },
-    { owner: 1, type: 'kicker', r: 9, c: 7, facing: 0 },
-    { owner: 1, type: 'sprinter', r: 10, c: 2, facing: 0 },
-    { owner: 1, type: 'lancer', r: 10, c: 3, facing: 0 },
-    { owner: 1, type: 'sprinter', r: 10, c: 4, facing: 0 },
-    { owner: 1, type: 'lancer', r: 10, c: 5, facing: 0 },
-    { owner: 1, type: 'sprinter', r: 10, c: 6, facing: 0 },
+    { owner: 1, type: 'kicker', r: 11, c: 1, facing: 0 },
+    { owner: 1, type: 'blocker', r: 11, c: 2, facing: 0 },
+    { owner: 1, type: 'kicker', r: 11, c: 3, facing: 0 },
+    { owner: 1, type: 'crusher', r: 11, c: 4, facing: 0 },
+    { owner: 1, type: 'kicker', r: 11, c: 5, facing: 0 },
+    { owner: 1, type: 'blocker', r: 11, c: 6, facing: 3 },
+    { owner: 1, type: 'kicker', r: 11, c: 7, facing: 0 },
+    { owner: 1, type: 'sprinter', r: 12, c: 2, facing: 0 },
+    { owner: 1, type: 'lancer', r: 12, c: 3, facing: 0 },
+    { owner: 1, type: 'sprinter', r: 12, c: 4, facing: 0 },
+    { owner: 1, type: 'lancer', r: 12, c: 5, facing: 0 },
+    { owner: 1, type: 'sprinter', r: 12, c: 6, facing: 0 },
   ],
 };
 
