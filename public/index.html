@@ -7,8 +7,8 @@
 <style>
   *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;background:#222;color:#eee;margin:0;padding:12px;display:flex;flex-direction:column;align-items:center}
-  .lobbyLogo{height:44px;width:auto;margin:8px 0}
-  #status{margin-bottom:8px;min-height:20px;font-size:14px;text-align:center;max-width:760px}
+  .lobbyLogo{height:44px;width:auto}
+  #status{font-size:14px}
   button{padding:6px 12px;border-radius:6px;border:0;cursor:pointer;background:#1e88e5;color:#fff;font-size:14px}
   button:disabled{background:#555;cursor:default}
   button.pulse{animation:btnPulse 1s ease-in-out infinite}
@@ -126,6 +126,7 @@
   #controls{display:flex;justify-content:space-between;margin-top:12px}
   #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:200;pointer-events:none}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+  #overlayWait{color:#9e9e9e;font-size:14px;margin-top:10px}
   #turnBanner{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e88e5;color:#fff;padding:10px 22px;border-radius:8px;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:50}
   #turnBanner.hidden{display:none}
   #turnBanner.flash{animation:turnflash 1.8s ease forwards}
@@ -136,11 +137,11 @@
 <body>
 <!-- LOBBY TOP BAR (lobby view only; mirrors ingame #topBar placement) -->
 <div id="lobbyTopBar" style="display:none">
+  <img id="lobbyLogo" class="lobbyLogo" src="/logo.svg" alt="Contact">
+  <div id="status">Connecting…</div>
   <span class="barFiller"></span>
   <div id="lobbyLogin" class="loginInline"></div>
 </div>
-<img id="lobbyLogo" class="lobbyLogo" src="/logo.svg" alt="Contact">
-<div id="status">Connecting…</div>
 
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
@@ -225,6 +226,7 @@
 </div></div>
 <div id="overlay" class="hidden"><div id="overlayBox">
   <div id="overlayText"></div>
+  <div id="overlayWait" class="hidden">Waiting for room owner…</div>
   <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
     <button id="overlayNew">New Game</button>
     <button id="overlayLeave" style="background:#e53935">Leave Room</button>
@@ -372,8 +374,6 @@ function enterLobbyView(){
   document.getElementById('lobby').style.display='block';
   document.getElementById('lobbyTopBar').style.display='flex';
   document.getElementById('game').style.display='none';
-  document.getElementById('lobbyLogo').style.display='';
-  document.getElementById('status').style.display='';
   if(loggedIn) document.getElementById('status').textContent='Connected.';
   // render() won't run once we're out of the room, so dismiss modals here
   document.getElementById('overlay').classList.add('hidden');
@@ -383,8 +383,6 @@ function enterGameView(){
   document.getElementById('lobby').style.display='none';
   document.getElementById('lobbyTopBar').style.display='none';
   document.getElementById('game').style.display='flex';
-  document.getElementById('lobbyLogo').style.display='none';
-  document.getElementById('status').style.display='none';
   document.getElementById('headerRoomName').textContent = myRoomName || myRoomCode || '';
 }
 
@@ -690,6 +688,7 @@ function render(){
   document.getElementById('overlayNew').classList.toggle('hidden', you === null || !isOwner);
   document.getElementById('overlayLeave').classList.remove('hidden');
   document.getElementById('overlayClose').classList.toggle('hidden', !isOwner);
+  document.getElementById('overlayWait').classList.toggle('hidden', you !== null && isOwner);
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
   if(state.over) document.getElementById('overlayText').textContent=winText();
 
