@@ -7,7 +7,7 @@
 <style>
   *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;background:#222;color:#eee;margin:0;padding:12px;display:flex;flex-direction:column;align-items:center}
-  h1{font-size:22px;margin:8px 0}
+  .lobbyLogo{height:44px;width:auto;margin:8px 0}
   #status{margin-bottom:8px;min-height:20px;font-size:14px;text-align:center;max-width:760px}
   button{padding:6px 12px;border-radius:6px;border:0;cursor:pointer;background:#1e88e5;color:#fff;font-size:14px}
   button:disabled{background:#555;cursor:default}
@@ -35,7 +35,7 @@
   .btnSpectate{background:#7e57c2}
   .btnDisabled{background:#555!important;cursor:default!important}
 
-  #drawModal{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:250;pointer-events:none}
+  #drawModal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:250;pointer-events:none}
   #drawBox{background:#222;padding:20px 28px;border-radius:10px;text-align:center;min-width:300px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   #drawText{font-size:15px;margin-bottom:4px}
 
@@ -91,8 +91,9 @@
   .dot.gray.on{background:#9a9a9a}
   .dot.gray.off{background:#404040}
 
-  #board{display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(11,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
+  #board{position:relative;display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(11,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
   #board.board-locked{pointer-events:none}
+  #board.board-locked::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.45);border-radius:6px;z-index:10;pointer-events:none}
   .cell{position:relative;background:#bbb;cursor:pointer}
   .cell.home{background:#f5f5f5}
   .cell.obj::after{content:'';position:absolute;inset:42%;background:#111;border-radius:2px}
@@ -123,7 +124,7 @@
   #leftColumn{display:flex;flex-direction:column;gap:12px;width:168px}
   #boardWrap{display:flex;flex-direction:column}
   #controls{display:flex;justify-content:space-between;margin-top:12px}
-  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:200;pointer-events:none}
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:200;pointer-events:none}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   #turnBanner{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e88e5;color:#fff;padding:10px 22px;border-radius:8px;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:50}
   #turnBanner.hidden{display:none}
@@ -138,7 +139,7 @@
   <span class="barFiller"></span>
   <div id="lobbyLogin" class="loginInline"></div>
 </div>
-<h1>Contact</h1>
+<img id="lobbyLogo" class="lobbyLogo" src="/logo.svg" alt="Contact">
 <div id="status">Connecting…</div>
 
 <!-- LOBBY VIEW -->
@@ -276,7 +277,7 @@ async function checkAuth() {
 function renderLoginBar() {
   const html = loggedIn
     ? '<span>Logged in as <span class="userName">' + myDisplayName + '</span></span> <a class="logoutLink">Log out</a>'
-    : '<a class="loginLink" style="font-weight:600">Log in with SSO</a>';
+    : '<a class="loginLink" style="font-weight:600">Log in with CORE</a>';
   for (const id of ['topBarLogin', 'lobbyLogin']) {
     const el = document.getElementById(id);
     if (el) {
@@ -371,7 +372,7 @@ function enterLobbyView(){
   document.getElementById('lobby').style.display='block';
   document.getElementById('lobbyTopBar').style.display='flex';
   document.getElementById('game').style.display='none';
-  document.querySelector('h1').style.display='';
+  document.getElementById('lobbyLogo').style.display='';
   document.getElementById('status').style.display='';
   if(loggedIn) document.getElementById('status').textContent='Connected.';
   // render() won't run once we're out of the room, so dismiss modals here
@@ -382,7 +383,7 @@ function enterGameView(){
   document.getElementById('lobby').style.display='none';
   document.getElementById('lobbyTopBar').style.display='none';
   document.getElementById('game').style.display='flex';
-  document.querySelector('h1').style.display='none';
+  document.getElementById('lobbyLogo').style.display='none';
   document.getElementById('status').style.display='none';
   document.getElementById('headerRoomName').textContent = myRoomName || myRoomCode || '';
 }
@@ -682,12 +683,12 @@ function render(){
   document.getElementById('concede').disabled = !(oppPresent && you !== null && !state.over);
   document.getElementById('offerDraw').disabled = !(oppPresent && you !== null && !state.over && !state.drawOffer);
 
-  document.getElementById('closeBtn').classList.toggle('hidden', !(oppDisconnected && !state.over));
+  const isOwner = state.ownerUserId !== undefined && myUserId !== null && state.ownerUserId === myUserId;
+  document.getElementById('closeBtn').classList.toggle('hidden', !(isOwner && oppDisconnected && !state.over));
   document.getElementById('controls').classList.toggle('hidden', you === null);
   document.getElementById('panelActions').classList.toggle('hidden', you === null);
-  document.getElementById('overlayNew').classList.toggle('hidden', you === null);
+  document.getElementById('overlayNew').classList.toggle('hidden', you === null || !isOwner);
   document.getElementById('overlayLeave').classList.remove('hidden');
-  const isOwner = state.ownerUserId !== undefined && myUserId !== null && state.ownerUserId === myUserId;
   document.getElementById('overlayClose').classList.toggle('hidden', !isOwner);
   document.getElementById('overlay').classList.toggle('hidden', !state.over);
   if(state.over) document.getElementById('overlayText').textContent=winText();
@@ -793,7 +794,7 @@ document.getElementById('drawDecline').addEventListener('click',()=>{ bump(); se
 document.getElementById('drawWithdraw').addEventListener('click',()=>{ bump(); send({t:'cancelDraw'}); });
 document.getElementById('overlayNew').addEventListener('click',()=>{ bump(); if(confirm('Start a new game in this room?')) send({t:'newGame'}); });
 document.getElementById('overlayLeave').addEventListener('click',()=>{ bump(); send({t:'leaveRoom'}); });
-document.getElementById('overlayClose').addEventListener('click',()=>{ bump(); if(confirm('Close this room? No winner will be recorded.')) send({t:'destroyRoom'}); });
+document.getElementById('overlayClose').addEventListener('click',()=>{ bump(); if(confirm('Close this room?')) send({t:'destroyRoom'}); });
 document.getElementById('chatSend').addEventListener('click', sendChat);
 document.getElementById('chatInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
