@@ -31,23 +31,30 @@
     let worker=null, timer=null, requestId=0, state=null, key=null, flipped=false, result=null;
     let hold=false, pending=null, finished=false;
     let allowed=options.allowed === undefined ? true : !!options.allowed;
-    let enabled=true, timeMs=1000;
-    try { if(storage){if(!alwaysEnabled)enabled=storage.getItem('contact.analysis.enabled')!=='false';timeMs=+THINK_TIMES.find(t=>String(t)===storage.getItem('contact.analysis.time'))||1000;} } catch {}
+    let enabled=true, timeMs=1000, engine='learned';
+    try {
+      if(storage){
+        if(!alwaysEnabled)enabled=storage.getItem('contact.analysis.enabled')!=='false';
+        timeMs=+THINK_TIMES.find(t=>String(t)===storage.getItem('contact.analysis.time'))||1000;
+        if(storage.getItem('contact.analysis.engine')==='classic')engine='classic';
+      }
+    } catch {}
     host.classList.add('contact-analysis');
-    host.innerHTML='<div class="analysis-toolbar"><label class="analysis-toggle"><input type="checkbox" data-analysis="enabled"> Engine analysis</label><label class="analysis-time">Think <select data-analysis="time">'+THINK_TIMES.map(t=>'<option value="'+t+'">'+(t===60000?'1 min':(t/1000)+' s')+'</option>').join('')+'</select></label></div><div data-analysis="content"><div class="analysis-score-row"><span class="analysis-score" data-analysis="score">—</span><span class="analysis-status" data-analysis="status" aria-live="polite">Waiting for a position</span></div><div class="analysis-suggestion" data-analysis="suggestion"></div><details data-analysis="details"><summary>Suggested continuation</summary><ol data-analysis="line"></ol></details><div class="analysis-note">Positive favors Black. Selective search; this score is not a winning percentage.</div></div>';
+    host.innerHTML='<div class="analysis-toolbar"><label class="analysis-toggle"><input type="checkbox" data-analysis="enabled"> Engine analysis</label><label class="analysis-time">Engine <select data-analysis="engine"><option value="learned">Learned</option><option value="classic">Classic</option></select></label><label class="analysis-time">Think <select data-analysis="time">'+THINK_TIMES.map(t=>'<option value="'+t+'">'+(t===60000?'1 min':(t/1000)+' s')+'</option>').join('')+'</select></label></div><div data-analysis="content"><div class="analysis-score-row"><span class="analysis-score" data-analysis="score">—</span><span class="analysis-status" data-analysis="status" aria-live="polite">Waiting for a position</span></div><div class="analysis-suggestion" data-analysis="suggestion"></div><details data-analysis="details"><summary>Suggested continuation</summary><ol data-analysis="line"></ol></details><div class="analysis-note">Positive favors Black. Selective search; this score is not a winning percentage.</div></div>';
     bar.classList.add('contact-eval-bar');
     bar.setAttribute('role','meter');bar.setAttribute('aria-label','Engine advantage');
     bar.setAttribute('aria-valuemin','-20');bar.setAttribute('aria-valuemax','20');
     bar.innerHTML='<div class="eval-segment eval-black"><span>B</span></div><div class="eval-segment eval-white"><span>W</span></div><div class="eval-marker"></div>';
     const get=name=>host.querySelector('[data-analysis="'+name+'"]');
-    const controls={enabled:get('enabled'),time:get('time'),content:get('content'),details:get('details'),score:get('score'),status:get('status'),suggestion:get('suggestion'),line:get('line')};
+    const controls={enabled:get('enabled'),engine:get('engine'),time:get('time'),content:get('content'),details:get('details'),score:get('score'),status:get('status'),suggestion:get('suggestion'),line:get('line')};
     host.querySelector('.analysis-toggle').hidden=alwaysEnabled;
     controls.enabled.checked=enabled;controls.time.value=String(timeMs);
+    controls.engine.value=engine;
     const blackFill=bar.querySelector('.eval-black'),whiteFill=bar.querySelector('.eval-white');
     function visibility() {
       const hidden=!allowed || !enabled;
       host.hidden=!allowed;bar.hidden=hidden;
-      controls.enabled.disabled=!allowed||alwaysEnabled;controls.time.disabled=hidden;
+      controls.enabled.disabled=!allowed||alwaysEnabled;controls.time.disabled=hidden;controls.engine.disabled=hidden;
       controls.content.hidden=hidden;controls.score.hidden=hidden;
       controls.suggestion.hidden=hidden;controls.details.hidden=hidden;
       bar.dataset.disabled=String(hidden);
@@ -75,18 +82,20 @@
     }
     function showStatus() {
       const depth=result.completedDepth??result.depth;
-      controls.status.textContent=depth+' turn'+(depth===1?'':'s')+' searched'+
+      const summary=result.forced===true?'Forced win verified':depth+' turn'+(depth===1?'':'s')+' searched';
+      controls.status.textContent=(result.engineFallback===true?'Classic fallback · ':'')+summary+
         (hold?' · updates after End Turn':finished?'':' · thinking…');
     }
     function display(update, complete) {
       if(!allowed||!enabled||!update || !Number.isFinite(update.score))return;
       const depth=update.completedDepth??update.depth??0;
       const winningLine=update.winningLine===0||update.winningLine===1;
+      const forced=winningLine&&update.forced===true;
       const immediate=depth===1&&winningLine&&update.winIn===1&&update.winningLine===state.turn;
-      if(!immediate && (depth<2 || depth%2!==0)){
+      if(!immediate && !forced && (depth<2 || depth%2!==0)){
         if(complete&&!result){
           controls.score.textContent='—';
-          controls.status.textContent='Reply search incomplete';
+          controls.status.textContent=(update.engineFallback===true?'Classic fallback · ':'')+'Reply search incomplete';
           setBar(0,null,'Evaluation pending a full reply');
         }
         return;
@@ -94,7 +103,7 @@
       if(hold&&result){pending={update,complete};return;}
       result=update;finished=complete;
       const winner=update.winningLine===0?'Black':'White';
-      const winText=winningLine ? winner+' winning line'+(update.winIn ? ' in '+update.winIn : '') : '';
+      const winText=winningLine ? winner+(forced?' forced win':' winning line')+(update.winIn ? ' in '+update.winIn : '') : '';
       controls.score.textContent=winText || (update.score>0?'+':'')+(update.score/10).toFixed(1);
       controls.score.title=winningLine && update.winIn ? winText+(update.winIn===1?' turn':' turns') : advantageText(update.score);
       showStatus();
@@ -126,12 +135,23 @@
             else if(msg.type==='error'){controls.status.textContent=msg.error||'Analysis unavailable';controls.status.classList.add('analysis-error');}
           };
           worker.onerror=()=>{if(id===requestId&&allowed&&enabled){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}};
-          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs}});
+          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs},engine});
         } catch(error){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}
       },delay);
     }
     controls.enabled.addEventListener('change',()=>{if(!allowed||alwaysEnabled){controls.enabled.checked=enabled;visibility();return;}enabled=controls.enabled.checked;try{if(storage)storage.setItem('contact.analysis.enabled',String(enabled));}catch{}refresh();});
     controls.time.addEventListener('change',()=>{const chosen=+controls.time.value;if(!allowed||!THINK_TIMES.includes(chosen)){controls.time.value=String(timeMs);visibility();return;}timeMs=chosen;try{if(storage)storage.setItem('contact.analysis.time',String(timeMs));}catch{}refresh();});
+    controls.engine.addEventListener('change',()=>{
+      const chosen=controls.engine.value;
+      if(!allowed||!enabled||(chosen!=='learned'&&chosen!=='classic')){
+        controls.engine.value=engine;
+        return;
+      }
+      if(chosen===engine)return;
+      engine=chosen;
+      try{if(storage)storage.setItem('contact.analysis.engine',engine);}catch{}
+      refresh();
+    });
     function setAccess(next) {
       next=!!next;
       if(next===allowed){visibility();return;}

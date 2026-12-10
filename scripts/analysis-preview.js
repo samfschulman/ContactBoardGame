@@ -3,7 +3,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const G=require('../game');
 const root=path.resolve(__dirname,'..');
-const mime={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.png':'image/png','.svg':'image/svg+xml'};
+const mime={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml'};
 function createServer(){
   return http.createServer((req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1');
@@ -18,7 +18,7 @@ function createServer(){
     let file;
     if(url.pathname==='/')file=path.join(root,'public','analysis-board.html');
     else if(url.pathname==='/analysis/game.js')file=path.join(root,'game.js');
-    else if(/^\/analysis\/(rules|evaluate|search)\.js$/.test(url.pathname))file=path.join(root,'engine',path.basename(url.pathname));
+    else if(/^\/analysis\/(rules|evaluate|search|tactics|neural|learned-bot)\.js$/.test(url.pathname))file=path.join(root,'engine',path.basename(url.pathname));
     else{
       let decoded;try{decoded=decodeURIComponent(url.pathname);}catch{res.writeHead(400);res.end();return;}
       file=path.resolve(root,'public','.'+decoded);

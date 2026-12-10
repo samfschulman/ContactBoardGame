@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const Game = require('../game');
+const Rules = require('../engine/rules');
 const { createServer } = require('../scripts/analysis-preview');
 
 test('standalone preview serves its browser engine and setups without authentication', async t => {
@@ -44,6 +45,10 @@ test('standalone preview serves its browser engine and setups without authentica
     ['/analysis/rules.js','text/javascript'],
     ['/analysis/evaluate.js','text/javascript'],
     ['/analysis/search.js','text/javascript'],
+    ['/analysis/neural.js','text/javascript'],
+    ['/analysis/tactics.js','text/javascript'],
+    ['/analysis/learned-bot.js','text/javascript'],
+    ['/contact-model.json','application/json'],
     ['/pieces/lancer_black.png','image/png'],
     ['/pieces/sprinter_white.png','image/png']
   ];
@@ -78,7 +83,7 @@ test('standalone preview serves its browser engine and setups without authentica
     for(const dependency of ['/analysis/game.js','/analysis/rules.js','/analysis/evaluate.js','/analysis/search.js']) assert.ok(sources['/analysis-worker.js'].includes(dependency));
   });
 
-  await t.test('the served worker reports the winner and distance for a winning reply', () => {
+  await t.test('the served worker reports the winner and distance for a winning reply', async () => {
     const messages=[];
     const context=vm.createContext({
       performance:{now:()=>0},
@@ -96,13 +101,72 @@ test('standalone preview serves its browser engine and setups without authentica
       ],
     });
     state.budget={moves:0,rotate:false,attack:false};
-    context.self.onmessage({data:{type:'analyze',requestId:1,state,options:{maxDepth:2}}});
+    await context.self.onmessage({data:{type:'analyze',requestId:1,state,options:{maxDepth:2}}});
     assert.deepEqual(messages.filter(message=>message.type==='progress').map(message=>message.result.completedDepth),[2]);
     const reply=messages.at(-1);
     assert.equal(reply.type,'result');
     assert.equal(reply.result.winningLine,1);
     assert.equal(reply.result.winIn,1);
     assert.equal(reply.result.score,1-context.ContactEvaluation.WIN_SCORE);
+  });
+
+  await t.test('the self-play worker loads the weights and returns a replayable forced line', async () => {
+    const messages=[];
+    const context=vm.createContext({
+      performance:{now:()=>0},
+      fetch:get,
+      self:{postMessage:message=>messages.push(message)},
+      importScripts:(...routes)=>{
+        for(const route of routes) vm.runInContext(sources[route],context,{filename:route});
+      },
+    });
+    vm.runInContext(sources['/analysis-worker.js'],context);
+    const state=Game.freshState({
+      objectives:[[2,2],[2,4],[2,6]],
+      pieces:[
+        {owner:0,type:'crusher',r:2,c:2},
+        {owner:0,type:'blocker',r:2,c:4},
+        {owner:0,type:'kicker',r:6,c:6},
+        {owner:1,type:'blocker',r:10,c:0},
+      ],
+    });
+    state.firstTurn=[false,false];state.budget=Game.budgetFor(false);
+    await context.self.onmessage({data:{type:'analyze',requestId:2,engine:'learned',state,options:{timeMs:500,maxDepth:2}}});
+    const reply=messages.at(-1);
+    assert.equal(reply.type,'result',reply.error);
+    assert.equal(reply.result.forced,true);
+    assert.equal(reply.result.winIn,2);
+    let position=state;
+    for(const turn of reply.result.pv){
+      assert.equal(turn.player,position.turn);
+      for(const action of turn.actions) position=Rules.applyAction(position,action);
+    }
+    assert.equal(position.winner,0);
+  });
+
+  for (const [failure, fetch] of [
+    ['missing weights', async () => ({ok:false})],
+    ['incompatible weights', async () => ({ok:true,json:async () => ({version:-1})})],
+  ]) await t.test('the worker runs Classic when it receives '+failure, async () => {
+    const messages=[];
+    const context=vm.createContext({
+      performance:{now:()=>0}, fetch,
+      self:{postMessage:message=>messages.push(message)},
+      importScripts:(...routes)=>{
+        for(const route of routes) vm.runInContext(sources[route],context,{filename:route});
+      },
+    });
+    vm.runInContext(sources['/analysis-worker.js'],context);
+    const state=Game.freshState();
+    await context.self.onmessage({data:{type:'analyze',requestId:1,state,options:{maxDepth:2}}});
+    const classic=messages.at(-1).result;
+    await context.self.onmessage({data:{type:'analyze',requestId:2,engine:'learned',state,options:{maxDepth:2}}});
+    const reply=messages.at(-1);
+    assert.equal(reply.type,'result',reply.error);
+    assert.equal(reply.requestId,2);
+    assert.equal(reply.result.engineFallback,true);
+    assert.equal(reply.result.score,classic.score);
+    assert.deepEqual(reply.result.pv,classic.pv);
   });
 
   for(const name of ['original','new']) await t.test('setup '+name+' produces the repository layout and a fresh turn budget', async () => {

@@ -56,8 +56,12 @@
     const beamWidth = Math.max(1, Math.min(80, options.beamWidth || 8));
     const rootWidth = Math.max(1, Math.min(80, options.rootWidth || 8));
     const innerWidth = Math.max(1, Math.min(80, options.innerWidth || Math.max(4, Math.ceil(rootWidth / 2))));
+    const actionPolicy = typeof options.actionPolicy === 'function' ? options.actionPolicy : null;
+    const policyWeight = options.policyWeight ?? 2;
+    const policyLimit = options.policyLimit ?? 24;
     const state = R.snapshot(input);
     const customEvaluator = typeof options.evaluator === 'function';
+    const leafValue = typeof options.leafValue === 'function' ? options.leafValue : null;
     const evaluator = customEvaluator ? options.evaluator : E.evaluate;
     const boardOf = s => boardKey(s, customEvaluator);
     const quietOptions = { ...options.evaluationOptions, fast: false };
@@ -76,14 +80,15 @@
     function evaluateAt(s, fast) {
       if (s.over) return E.evaluate(s);
       const value = evaluator(s, fast ? fastOptions : quietOptions);
-      const score = typeof value === 'number' ? value : value?.score;
+      let score = typeof value === 'number' ? value : value?.score;
+      if (!fast && leafValue) score += leafValue(s);
       if (!Number.isFinite(score)) throw new TypeError('Evaluator must return a finite numeric score.');
       return { ...value, score: Math.max(-E.WIN_SCORE / 2, Math.min(E.WIN_SCORE / 2, score)), terminal: false };
     }
 
     function staticScore(s, fast, board = boardOf(s)) {
       const cache = fast ? fastScores : quietScores;
-      const key = customEvaluator ? turnKey(s, board) : board;
+      const key = customEvaluator || (!fast && leafValue) ? turnKey(s, board) : board;
       if (cache.has(key)) return cache.get(key);
       return remember(cache, key, evaluateAt(s, fast).score, 32000);
     }
@@ -123,9 +128,12 @@
 
       function finish(node) {
         const prior = candidates.get(node.board);
-        if (prior && prior.actions.length <= node.actions.length + 1) return prior;
+        const length = node.actions.length + 1;
+        if (prior && (prior.actions.length < length ||
+          (prior.actions.length === length && prior.preference >= node.preference))) return prior;
         const state = R.applyAction(node.state, END_TURN, GENERATED);
         const candidate = { state, board: node.board, key: turnKey(state, node.board), actions: [...node.actions, END_TURN],
+          preference: node.preference,
           score: customEvaluator ? staticScore(state, true, node.board) : node.score };
         candidates.set(node.board, candidate);
         return candidate;
@@ -136,24 +144,45 @@
         return candidate.loses;
       }
 
-      let beam = [{ state: s, board: initialBoard, actions: [], score: staticScore(s, true, initialBoard) }];
+      let beam = [{ state: s, board: initialBoard, actions: [], preference: 0, score: staticScore(s, true, initialBoard) }];
       const underThreat = loses(finish(beam[0]));
       let needFallback = atRoot && underThreat && !completed.depth;
-      const byScore = (a, b) => sign * (b.score - a.score) || a.actions.length - b.actions.length;
+      const byScore = (a, b) => sign * (b.score - a.score) +
+        policyWeight * (b.preference - a.preference) || a.actions.length - b.actions.length;
+
+      function actionChoices(position) {
+        const actions = R.actions(position);
+        if (!actionPolicy) return actions;
+        const ranked = actions.map(action => {
+          const logit = actionPolicy(position, action);
+          return { action, preference: Number.isFinite(logit) ? logit : 0 };
+        });
+        const mean = ranked.reduce((sum, choice) => sum + choice.preference, 0) / ranked.length;
+        for (const choice of ranked) choice.preference = Math.max(-4, Math.min(4, choice.preference - mean));
+        if (underThreat || ranked.length <= policyLimit) return ranked;
+        ranked.sort((a, b) => b.preference - a.preference);
+        // Preserve capture and objective moves even when the policy gives them a low prior.
+        return ranked.filter(({ action }, index) => index < policyLimit || action.t === 'attack' ||
+          (action.t === 'move' && position.objectives.some(([r, c]) => r === action.r && c === action.c)));
+      }
 
       for (let layer = 0; layer < actionCount && beam.length; layer++) {
         check(true);
         const next = new Map();
         for (const node of beam) {
-          for (const action of R.actions(node.state)) {
+          for (const choice of actionChoices(node.state)) {
+            const action = actionPolicy ? choice.action : choice;
             if (action.t === 'endTurn') continue;
             check();
             generated++;
             const child = R.applyAction(node.state, action, GENERATED);
             const board = boardOf(child);
             const childKey = turnKey(child, board);
-            if (next.has(childKey)) continue;
-            const branch = { state: child, board, actions: [...node.actions, action],
+            const average = actionPolicy ?
+              (node.preference * node.actions.length + choice.preference) / (node.actions.length + 1) : 0;
+            const previous = next.get(childKey);
+            if (previous && previous.preference >= average) continue;
+            const branch = { state: child, board, actions: [...node.actions, action], preference: average,
               score: staticScore(child, true, board) };
             // When passing loses, give partial turns that already parry the threat
             // room in the beam even if their positional score is worse.
@@ -203,6 +232,16 @@
       }
       // An immediately losing turn cannot improve any safe line. Retain a
       // legal losing line when every generated option allows the reply.
+      if (!safe.length && atRoot && typeof options.findDefense === 'function') {
+        const rescue = options.findDefense(s, ordered[0].actions);
+        if (rescue?.status === 'safe') {
+          const actions = rescue.pv[0].actions;
+          const defender = actions.reduce((position, action) => R.applyAction(position, action), s);
+          const board = boardOf(defender);
+          safe.push({ state: defender, board, key: turnKey(defender, board), actions,
+            preference: 0, score: staticScore(defender, true, board) });
+        }
+      }
       const selected = safe.length ? safe : [ordered[0]];
       pruned += ordered.length - selected.length;
       return remember(turnCache, cacheKey, selected, 4500);

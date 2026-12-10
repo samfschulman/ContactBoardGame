@@ -20,8 +20,9 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 // RoomManager, game rules and per-viewer analysis policy run unchanged in a VM.
 async function serverFixture(setup) {
   const root=path.resolve(__dirname,'..'),setupPath=path.join(root,'__server_test_setup__.json'),scheduledTimeouts=[];
-  const app={use(){},get(){}};
-  const express=()=>app;express.static=()=>()=>{};
+  const staticMounts=new Map();
+  const app={use(route,middleware){if(!middleware){middleware=route;route='/';}if(middleware.staticRoot)staticMounts.set(route,middleware.staticRoot);},get(){}};
+  const express=()=>app;express.static=directory=>Object.assign(()=>{},{staticRoot:directory});
   const httpServer=new EventEmitter();
   httpServer.listen=(port,callback)=>{httpServer.listeningPort=port;if(callback)callback();};
   class MockWebSocket extends EventEmitter {
@@ -68,7 +69,7 @@ async function serverFixture(setup) {
     const room=rooms.get(owner._conn.roomCode);assert.ok(room);return room;
   }
   function join(ws,room,asPlayer){ws.receive({t:'joinRoom',code:room.code,asPlayer});return ws;}
-  return{rooms,wss,connect,create,join,scheduledTimeouts};
+  return{rooms,wss,connect,create,join,scheduledTimeouts,staticMounts};
 }
 
 function assertDenied(ws) {
@@ -77,6 +78,21 @@ function assertDenied(ws) {
   assert.equal(Object.hasOwn(packet,'position'),false);
   assert.equal(Object.hasOwn(packet,'revision'),false);
 }
+
+test('the multiplayer app mounts the worker, trained model and neural engine assets',async()=>{
+  const {staticMounts}=await serverFixture();
+  const publicRoot=staticMounts.get('/'),engineRoot=staticMounts.get('/analysis');
+  assert.ok(publicRoot);
+  assert.ok(engineRoot);
+  const worker=fs.readFileSync(path.join(publicRoot,'analysis-worker.js'),'utf8');
+  assert.match(worker,/fetch\('\/contact-model\.json'\)/);
+  const model=JSON.parse(fs.readFileSync(path.join(publicRoot,'contact-model.json'),'utf8'));
+  for(const file of ['neural.js','tactics.js','learned-bot.js']){
+    assert.ok(worker.includes('/analysis/'+file));
+    assert.ok(fs.existsSync(path.join(engineRoot,file)));
+  }
+  assert.ok(require('../engine/neural').validate(model));
+});
 
 test('actual server defaults evaluation off for both players and permits registered spectators',async()=>{
   const h=await serverFixture();

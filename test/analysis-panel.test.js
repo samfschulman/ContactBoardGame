@@ -66,6 +66,59 @@ function fixture(t, overrides = {}) {
 const flush = () => sleep(5);
 const clone = value => JSON.parse(JSON.stringify(value));
 
+test('Learned is the default, and a saved Classic choice applies to either board', async t => {
+  const saved=new Map();
+  const storage={getItem:key=>saved.get(key),setItem(key,value){saved.set(key,value);}};
+  const standalone=fixture(t,{alwaysEnabled:true,storage}), state=Game.freshState();
+  standalone.panel.setPosition(state);
+  await flush();
+  const learned=standalone.workers[0];
+  assert.equal(standalone.control('engine').value,'learned');
+  assert.equal(learned.messages[0].engine,'learned');
+  standalone.control('engine').value='classic';
+  standalone.control('engine').dispatch('change');
+  assert.equal(saved.get('contact.analysis.engine'),'classic');
+  assert.equal(learned.terminated,true);
+  learned.reply('result',{score:20,completedDepth:2,pv:[]});
+  assert.equal(standalone.control('score').textContent,'…');
+  await flush();
+  assert.equal(standalone.workers[1].messages[0].engine,'classic');
+  assert.deepEqual(standalone.workers[1].messages[0].state,Panel.snapshot(state));
+
+  const room=fixture(t,{allowed:false,storage});
+  room.panel.setPosition(state);
+  assert.equal(room.control('engine').disabled,true);
+  room.control('engine').value='learned';
+  room.control('engine').dispatch('change');
+  assert.equal(saved.get('contact.analysis.engine'),'classic');
+  assert.equal(room.control('engine').value,'classic');
+  room.panel.setAccess(true);
+  room.panel.setPosition(state);
+  await flush();
+  assert.equal(room.control('engine').disabled,false);
+  assert.equal(room.workers[0].messages[0].engine,'classic');
+});
+
+test('a verified odd-depth forced win displays while the game is still in play', async t => {
+  const f=fixture(t);
+  f.panel.setPosition(Game.freshState());
+  await flush();
+  f.workers[0].reply('result',{score:99998,completedDepth:3,winningLine:0,winIn:2,forced:true,pv:[]});
+  assert.equal(f.control('score').textContent,'Black forced win in 2');
+  assert.equal(f.control('status').textContent,'Forced win verified');
+  assert.equal(f.bar.getAttribute('aria-valuetext'),'Black forced win in 2 turns');
+});
+
+test('a Classic fallback is visible without modifying the engine preference', async t => {
+  const f=fixture(t);
+  f.panel.setPosition(Game.freshState());
+  await flush();
+  f.workers[0].reply('result',{score:-15,completedDepth:2,engineFallback:true,pv:[]});
+  assert.equal(f.control('score').textContent,'-1.5');
+  assert.equal(f.control('status').textContent,'Classic fallback · 2 turns searched');
+  assert.equal(f.control('engine').value,'learned');
+});
+
 test('always-enabled analysis stays visible despite a saved off preference and cannot overwrite room preferences', async t => {
   const saved=new Map([['contact.analysis.enabled','false']]),writes=[];
   const storage={getItem:key=>saved.get(key),setItem(key,value){writes.push([key,value]);saved.set(key,value);}};

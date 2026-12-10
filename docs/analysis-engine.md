@@ -2,7 +2,16 @@
 
 The analysis engine runs in a browser Web Worker. It searches sequences of
 complete player turns and displays a Black-positive advantage score in Kicker
-material units. Its selective search can identify winning continuations.
+material units. **Learned** is the default on the analysis board and in
+multiplayer when the viewer can use evaluation. Choose **Classic** in the
+analysis panel to compare a position using the original search.
+
+The bundled model trained on 986 self-play games. It ranks legal actions for
+search and adds a small outcome estimate when scoring the end of a searched
+line. A bounded rules search verifies all legal replies before displaying
+**Forced win**. Longer selective lines appear as **Winning line**. If the
+worker cannot load the trained model, it shows **Classic fallback** and
+continues analysis.
 
 ## Try it locally
 
@@ -54,9 +63,9 @@ The engine deepens until the time budget expires or it reaches the 24-turn
 safety limit. Both browser panels show scores after paired full turns at depths
 2, 4, 6 and beyond, so both players get a regular turn at the end of each
 completed round. If the first full reply is still incomplete at the time
-limit, the panel leaves the score blank. A verified win on the current turn
-can appear immediately. Changing the analysis position cancels the previous
-search.
+limit, the panel leaves the score blank. A forced result can appear as soon as
+the rules search finishes its proof. Changing the analysis position cancels
+the previous search.
 
 ### Notation and move history
 
@@ -102,7 +111,9 @@ remain public; it cannot prevent a player from running a separate analysis tool.
 | `game.js` | Existing piece definitions, legal movement/attacks, budgets and win conditions; shared Node/browser export. |
 | `engine/rules.js` | Canonical snapshots, immutable action transitions, legal action generation, exact win-in-one-turn detection and capture sequences. |
 | `engine/evaluate.js` | Turn-independent scoring based on objectives, distinct-piece approach distances, material, mobility, capture exposure and shield support. |
-| `engine/search.js` | Time-limited iterative deepening, alpha-beta search, defensive move ordering, and tactical search at the depth limit. |
+| `engine/search.js` | Time-limited iterative deepening, alpha-beta search, optional learned move ordering, and tactical search at the depth limit. |
+| `engine/neural.js`, `public/contact-model.json` | Neural action preferences, outcome estimates and the bundled weights. |
+| `engine/learned-bot.js`, `engine/tactics.js` | Learned search configuration, exact proofs and defensive checks. |
 | `public/analysis-worker.js` | Worker message boundary and progress/result delivery. |
 | `public/analysis-panel.js` | UI controls, cancellation, stale-result rejection, score display, orientation and suggested lines. No playing rules. |
 | `public/analysis-panel.css` | Evaluation bar and panel styling. |
@@ -227,6 +238,25 @@ Worker messages; deploy a replacement evaluation module for a browser plugin,
 or send serializable `evaluationOptions` through the Worker adapter.
 
 ## Validation
+
+Run the tactical suite or compare both engines in paired games from the same
+openings and with the same time per turn.
+
+```sh
+node scripts/evaluate-contact-tactics.js
+node scripts/arena-contact.js --pairs 5 --time-ms 500 --preset three-lancers
+```
+
+Pass `--baseline` with a path to a frozen checkout to compare with an earlier
+revision. The bundled model won seven games and lost one in a paired
+three-lancer match against `212c8ed` at 500 ms per turn. Two games reached the
+turn cap. Results on the one-lancer formation varied. The learned engine solved
+ten composed tactical positions, and the frozen engine solved eight.
+
+To produce a new checkpoint for independent evaluation, run
+`node scripts/train-contact.js --resume public/contact-model.json --output candidate.json`.
+The benchmark scripts accept the candidate path through `--weights` and the
+browser loads the bundled weights from `public/contact-model.json`.
 
 Run all tests with:
 
