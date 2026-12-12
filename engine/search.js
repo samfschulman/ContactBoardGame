@@ -48,7 +48,8 @@
   }
 
   function positionCaches(state, settings, profile, cache) {
-    const empty = () => ({ turns: new Map(), wins: new Map(), captures: new Map(), fast: new Map(), quiet: new Map() });
+    const empty = () => ({ turns: new Map(), wins: new Map(), captures: new Map(), claims: new Map(),
+      fast: new Map(), quiet: new Map() });
     if (!cache) return empty();
     // The compact node keys assume an unchanged roster and objective layout.
     // A worker may reuse evaluated positions only within the same setup and
@@ -81,7 +82,8 @@
     const quietOptions = { ...options.evaluationOptions, fast: false };
     const fastOptions = { ...quietOptions, fast: true };
     const table = new Map(), rootDefenseCache = new Map();
-    const { turns: turnCache, wins: winCache, captures: captureCache, fast: fastScores, quiet: quietScores } =
+    const { turns: turnCache, wins: winCache, captures: captureCache, claims: claimCache,
+      fast: fastScores, quiet: quietScores } =
       positionCaches(state, [policyLimit, policyWeight, quietOptions], [evaluator, leafValue, actionPolicy], options.cache);
     let nodes = 0, work = 0, generated = 0, pruned = 0, cacheHits = 0, aborted = false;
 
@@ -164,10 +166,35 @@
         const branch = actions.reduce((position, action) => R.applyAction(position, action, GENERATED), s);
         const board = boardOf(branch);
         const state = R.applyAction(branch, END_TURN, GENERATED);
-        return { state, board, key: turnKey(state, board), actions: [...actions, END_TURN],
-          preference: 0, score: staticScore(state, true, board) };
+        return { state, beforeEnd: branch, board, key: turnKey(state, board), actions: [...actions, END_TURN],
+          capture: true, preference: 0, score: staticScore(state, true, board) };
       }).sort((a, b) => signFor(s.turn) * (b.score - a.score)).slice(0, 3);
       return remember(captureCache, key, turns, 4500);
+    }
+
+    function claimTurns(s, key, captures) {
+      const cacheKey = key + ':' + Boolean(captures.length);
+      if (claimCache.has(cacheKey)) return claimCache.get(cacheKey);
+      const byScore = (a, b) => signFor(s.turn) * (b.score - a.score);
+      const claims = (position, prefix, capture = false) => R.objectiveClaims(position).map(action => {
+        check();
+        const state = R.applyAction(position, action, GENERATED);
+        const board = boardOf(state);
+        return { state, board, actions: [...prefix, action], capture, score: staticScore(state, true, board) };
+      });
+      const singles = claims(s, []).sort(byScore).slice(0, 3);
+      const doubles = [];
+      for (const turn of singles) {
+        doubles.push(...claims(turn.state, turn.actions));
+      }
+      const combined = captures.flatMap(capture => claims(capture.beforeEnd, capture.actions.slice(0, -1), true));
+      // Retain single claims alongside the best double claim. A second
+      // occupation can expose a piece that was safe after the first move.
+      const turns = [...singles, ...doubles.sort(byScore).slice(0, 1), ...combined.sort(byScore).slice(0, 1)].map(turn => {
+        const state = R.applyAction(turn.state, END_TURN, GENERATED);
+        return { ...turn, state, claim: true, key: turnKey(state, turn.board), actions: [...turn.actions, END_TURN] };
+      });
+      return remember(claimCache, cacheKey, turns, 4500);
     }
 
     function generateTurns(s, key, width, layerWidth, atRoot = false) {
@@ -323,12 +350,12 @@
       return { score: signFor(s.turn) * (E.WIN_SCORE - ply), pv: [{ player: s.turn, actions }] };
     }
 
-    function quietSearch(s, key, alpha, beta, ply, capturesLeft) {
+    function quietSearch(s, key, alpha, beta, ply, capturesLeft, claimsLeft) {
       const win = immediateWin(s, key);
       if (win) return winLine(s, win, ply);
 
       const board = boardOf(s);
-      if (capturesLeft === 0) return { score: staticScore(s, false, board), pv: [] };
+      if (!capturesLeft && !claimsLeft) return { score: staticScore(s, false, board), pv: [] };
       const pass = R.applyAction(s, END_TURN, GENERATED);
       const underThreat = immediateWin(pass, turnKey(pass, board));
       const sign = signFor(s.turn);
@@ -344,14 +371,20 @@
         // Passing loses. Search actual parries before evaluating the position.
         candidates = generateTurns(s, key, innerWidth, beamWidth);
       } else {
-        if (updateBounds() || !s.budget.attack) return best;
-        candidates = captureTurns(s, key);
+        if (updateBounds()) return best;
+        // An unopposed objective claim can make a leaf evaluation jump as
+        // much as a capture. Let either side contest the score before stopping.
+        const captures = capturesLeft && s.budget.attack ? captureTurns(s, key) : [];
+        candidates = [...captures, ...(claimsLeft && s.budget.moves ? claimTurns(s, key, captures) : [])]
+          .sort((a, b) => sign * (b.score - a.score));
       }
 
       for (const candidate of candidates) {
         check(true);
         nodes++;
-        const reply = quietSearch(candidate.state, candidate.key, alpha, beta, ply + 1, underThreat ? 0 : capturesLeft - 1);
+        const reply = quietSearch(candidate.state, candidate.key, alpha, beta, ply + 1,
+          underThreat ? 0 : capturesLeft - (candidate.capture ? 1 : 0),
+          underThreat ? 0 : claimsLeft - (candidate.claim ? 1 : 0));
         if (sign * (reply.score - best.score) > 0) {
           best = { score: reply.score, pv: [{ player: s.turn, actions: candidate.actions }, ...reply.pv] };
         }
@@ -367,7 +400,7 @@
         const winner = E.terminalWinner(s);
         return { score: winner === null ? 0 : signFor(winner) * (E.WIN_SCORE - Math.max(0, ply - 1)), pv: [] };
       }
-      if (depth === 0) return quietSearch(s, key, alpha, beta, ply, 2);
+      if (depth === 0) return quietSearch(s, key, alpha, beta, ply, 2, 2);
       const win = immediateWin(s, key);
       if (win) return winLine(s, win, ply);
 

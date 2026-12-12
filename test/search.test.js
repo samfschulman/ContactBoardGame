@@ -202,6 +202,30 @@ test('a capture after movement and rotation is evaluated beyond the last full-wi
   assert.equal(after.over,false);
 });
 
+test('the tactical search lets White answer a temporary objective lead', () => {
+  let state = G.freshState(require('../new_setup.json'));
+  const turns = [
+    [[14, 3, 6]], [[2, 10, 1], [7, 9, 2]], [[14, 5, 6], [19, 3, 6]],
+    [[2, 8, 1], [7, 7, 3]], [[14, 6, 7], [19, 4, 4]],
+  ];
+  for (const [index, moves] of turns.entries()) {
+    for (const [id, r, c] of moves) state = R.applyAction(state, {t: 'move', id, r, c});
+    if (index < turns.length - 1) state = R.applyAction(state, {t: 'endTurn'});
+  }
+  // The last regular ply ends just after Black claimed h7.
+  state.budget = {moves: 0, rotate: false, attack: false};
+  const staticScore = E.evaluate(state).score;
+  assert.ok(staticScore > 0);
+
+  const result = S.analyze(state, {timeMs: 5000, maxDepth: 1});
+  assert.equal(result.completedDepth, 1);
+  assert.ok(result.score < staticScore);
+  assert.equal(result.pv[1].player, 1);
+  const after = playLine(state, result.pv.slice(0, 2));
+  assert.ok(after.pieces.some(piece => piece.owner === 1 && !piece.removed &&
+    state.objectives.some(([r, c]) => r === piece.r && c === piece.c)));
+});
+
 test('completed fixed-depth analysis is deterministic and every PV action is legal',()=>{
   const state=position([p(0,'kicker',3,3),p(0,'blocker',4,5),p(1,'kicker',7,3)],[[5,4]]);
   const settings={timeMs:6000,maxDepth:2,beamWidth:5,rootWidth:4,innerWidth:4};

@@ -153,8 +153,12 @@ state, including custom setups.
 The search returns the deepest completed result and retains a legal suggestion
 if time expires before the first depth finishes. It checks for legal same-turn
 wins before pruning and screens generated turns for immediate winning replies.
-At the depth limit it searches a small sample of legal captures and extends
-objective threats to give the defender a turn to respond. Main-search candidates
+At the depth limit it continues through a small set of legal captures, direct
+claims on empty objectives, and turns that combine the two. Separate budgets
+leave room for a capture and recapture after a claim. Exact objective threats
+give the defender a turn to respond. The static evaluation also gives partial
+credit for approaching an objective, measured using different pieces for
+different goals. Main-search candidates
 are beam-pruned, with priority given to distinct placements and safe defenses
 among generated turns. Large custom positions may complete less lookahead in the
 same thinking time.

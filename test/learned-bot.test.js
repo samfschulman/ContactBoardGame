@@ -102,3 +102,17 @@ test('playing the searched turn preserves the score at the same absolute horizon
   assert.equal(warm.score, cold.score);
   assert.ok(warm.generated < cold.generated);
 });
+
+test('adding a turn of lookahead after Kg10 keeps the opening score near even', () => {
+  const state = Game.freshState(require('../new_setup.json'));
+  const move = Rules.actions(state).find(action => Notation.formatAction(state, action) === 'Kg10');
+  const next = playTurn(state, {player: 0, actions: [move, {t: 'endTurn'}]});
+  const engine = Learned.create(model);
+  const options = {timeMs: 15000, maxDepth: 4};
+  const parent = engine.analyze(state, options);
+  const child = engine.analyze(next, options);
+  assert.equal(parent.completedDepth, 4);
+  assert.equal(child.completedDepth, 4);
+  assert.ok(Math.abs(parent.score) < 5);
+  assert.ok(Math.abs(child.score) < 5);
+});

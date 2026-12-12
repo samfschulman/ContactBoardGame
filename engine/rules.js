@@ -127,6 +127,27 @@ function stateKey(state){
     state.objectives.map(o=>o.join(',')).join(';'),pieces].join('|');
 }
 
+// A direct claim gains an objective without vacating another one.
+function objectiveClaims(state){
+  if(state.over || state.budget.moves<=0) return [];
+  const square=(r,c)=>r*G.COLS+c;
+  const board=G.movementBoard(state);
+  const goals=state.objectives || G.OBJECTIVES;
+  const targets=goals.filter(([r,c])=>!board[square(r,c)]);
+  if(!targets.length) return [];
+  const claims=[];
+  for(const p of state.pieces){
+    if(p.removed || p.owner!==state.turn || state.moved.includes(p.id) ||
+      goals.some(([r,c])=>r===p.r && c===p.c)) continue;
+    const withinReach=targets.filter(([r,c])=>Math.abs(p.r-r)+Math.abs(p.c-c)<=G.TYPES[p.type].pips);
+    if(!withinReach.length) continue;
+    for(const [r,c] of G.moveOptions(state,p,board)){
+      if(withinReach.some(([gr,gc])=>r===gr && c===gc)) claims.push({t:'move',id:p.id,r,c});
+    }
+  }
+  return claims;
+}
+
 // Find a win before the other player can act. A rotation can be placed just
 // before its attack because facing never changes where a piece can move.
 function findWinningTurn(state, check){
@@ -298,5 +319,5 @@ function captureSequences(state, check){
   return sequences;
 }
 
-return {snapshot,actions,applyAction,stateKey,assertLegal,findWinningTurn,captureSequences};
+return {snapshot,actions,applyAction,stateKey,assertLegal,findWinningTurn,captureSequences,objectiveClaims};
 });

@@ -5,6 +5,8 @@
   'use strict';
   const WIN_SCORE = 100000;
   const LIMIT = 20000;
+  // Travel is measured in hundredths of a movement action.
+  const OBJECTIVE_APPROACH = 450;
   const DEFAULT_WEIGHTS = Object.freeze({
     objectives: 14, proximity: 3.2, mobility: 0.075, safety: 0.7, support: 6, material: 1,
   });
@@ -69,13 +71,17 @@
     return goal.surcharge + (Number.isFinite(nearest) ? nearest : travel[offset + goal.square] + 100);
   }
 
-  function assignmentCost(board, available, goals) {
-    if (goals.length === 0) return 0;
+  function goalReadiness(travel, offset, goal) {
+    return Math.max(0, 1 - travel[offset + goal.square] / OBJECTIVE_APPROACH);
+  }
+
+  function assignGoals(board, available, goals) {
+    if (goals.length === 0) return [0, 0, 0];
     const missingCost = 2200;
     if (goals.length > 6) {
       // Bound the work for custom setups with many objectives.
       const unused = available.slice();
-      let total = 0;
+      let total = 0, readiness = 0;
       for (const goal of goals) {
         let chosen = -1, best = Infinity;
         for (let i = 0; i < unused.length; i++) {
@@ -84,19 +90,28 @@
           if (cost < best) { best = cost; chosen = i; }
         }
         total += chosen < 0 ? missingCost : best;
-        if (chosen >= 0) unused.splice(chosen, 1);
+        if (chosen >= 0) {
+          const square = unused[chosen];
+          readiness += goalReadiness(TRAVEL[G.TYPES[board[square].type].pips], square * SQUARES, goal);
+          unused.splice(chosen, 1);
+        }
       }
-      return total / 100;
+      return [total / 100, readiness, available.length - unused.length];
     }
     const all = (1 << goals.length) - 1;
     const dp = new Float64Array(all + 1);
+    const readiness = new Float64Array(all + 1);
     const costs = new Float64Array(goals.length);
+    const credits = new Float64Array(goals.length);
     dp.fill(Infinity);
     dp[0] = 0;
     for (const square of available) {
       const speed = G.TYPES[board[square].type].pips;
       const offset = square * SQUARES;
-      for (let j = 0; j < goals.length; j++) costs[j] = approachCost(TRAVEL[speed], offset, goals[j]);
+      for (let j = 0; j < goals.length; j++) {
+        costs[j] = approachCost(TRAVEL[speed], offset, goals[j]);
+        credits[j] = goalReadiness(TRAVEL[speed], offset, goals[j]);
+      }
       // Assigning one piece always increases the mask. Iterate down so the
       // same piece never gets assigned to more than one goal.
       for (let mask = all - 1; mask >= 0; mask--) {
@@ -104,17 +119,27 @@
         if (assigned === Infinity) continue;
         for (let open = all ^ mask; open; open &= open - 1) {
           const bit = open & -open;
-          const next = mask | bit, value = assigned + costs[31 - Math.clz32(bit)];
-          if (value < dp[next]) dp[next] = value;
+          const goal = 31 - Math.clz32(bit);
+          const next = mask | bit, value = assigned + costs[goal];
+          const credit = readiness[mask] + credits[goal];
+          if (value < dp[next] || (value === dp[next] && credit > readiness[next])) {
+            dp[next] = value;
+            readiness[next] = credit;
+          }
         }
       }
     }
-    if (dp[all] !== Infinity) return dp[all] / 100;
-    let best = Infinity;
+    if (dp[all] !== Infinity) return [dp[all] / 100, readiness[all], goals.length];
+    let best = Infinity, bestReadiness = 0, assigned = 0;
     for (let mask = 0; mask < all; mask++) {
-      best = Math.min(best, dp[mask] + missingCost * (goals.length - POPCOUNT[mask]));
+      const cost = dp[mask] + missingCost * (goals.length - POPCOUNT[mask]);
+      if (cost < best || (cost === best && readiness[mask] > bestReadiness)) {
+        best = cost;
+        bestReadiness = readiness[mask];
+        assigned = POPCOUNT[mask];
+      }
     }
-    return best / 100;
+    return [best / 100, bestReadiness, assigned];
   }
 
   function movementReach(board, sideSquares, shieldMasks, weights, breakdown) {
@@ -200,7 +225,12 @@
     for (let side = 0; side < 2; side++) {
       const part = breakdown[side];
       const available = sideSquares[side].filter(square => !onGoal[square]);
-      part.proximity = -weights.proximity * assignmentCost(board, available, targets[side]);
+      // A piece already assigned to approach an objective earns some of its
+      // value before the last move. Score the remaining travel separately so
+      // the approach and the eventual occupation only count once.
+      const [cost, readiness, assigned] = assignGoals(board, available, targets[side]);
+      const creditedTravel = OBJECTIVE_APPROACH / 100 * (assigned - readiness);
+      part.proximity = weights.objectives * readiness - weights.proximity * (cost - creditedTravel);
       let totalThreat = 0, largestThreat = 0;
       for (const square of sideSquares[side]) {
         let danger = 0;
