@@ -65,18 +65,18 @@
   .clockChip.low .clockTime{color:#e53935}
 
   /* ---- Game ---- */
-  #game{display:none;flex-direction:column;align-items:center;width:100%}
+  #game{display:none;flex-direction:column;align-items:center;width:100%;container-type:inline-size}
   #topBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #topBar .statusText{flex:1;text-align:center;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #topBar .barButtons{display:flex;gap:8px;flex-shrink:0}
-  #main{--analysis-width:0px;--file-gutter-height:22px;--cell-size:min(56px,calc((100vw - 554px - var(--analysis-width))/9));display:grid;grid-template-columns:168px max-content 280px;grid-template-rows:auto auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
+  #main{--chat-rail:248px;--review-rail:280px;--analysis-width:0px;--file-gutter-height:22px;--cell-size:min(56px,calc((100cqw - var(--chat-rail) - var(--review-rail) - 82px - var(--analysis-width))/9));display:grid;grid-template-columns:var(--chat-rail) max-content var(--review-rail);grid-template-rows:calc(13 * var(--cell-size) + 32px + var(--file-gutter-height)) auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
   #main:has(#analysisBar:not([hidden])){--analysis-width:36px}
-  #leftColumn{grid-column:1;grid-row:1/3}
+  #leftColumn{grid-column:1;grid-row:1;align-self:stretch;margin-bottom:var(--file-gutter-height);contain:size}
   #boardArea{grid-column:2;grid-row:1}
   #controlsArea{grid-column:2;grid-row:2}
-  #rightPanel{grid-column:3;grid-row:1;align-self:stretch}
+  #rightPanel{grid-column:3;grid-row:1/3;display:grid;gap:14px;min-width:0}
 
-  #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
+  #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px}
   #roomLabel{font-size:12px;color:#aaa;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #roomLabel b{color:#eee}
   #turnChip{font-weight:600;padding:8px 10px;border-radius:6px;margin-bottom:14px;text-align:center;font-size:13px}
@@ -88,8 +88,9 @@
   .dotOnline.on{background:#43a047}.dotOnline.off{background:#e53935}
   #spectatorSection{margin-top:10px;padding-top:8px;padding-bottom:8px;border-top:1px solid #3a3a3a;border-bottom:1px solid #3a3a3a;margin-bottom:10px}
   #spectatorHeader{margin-bottom:4px}
-  #panelActions{display:flex;flex-direction:column;gap:8px}
-  #panelActions button{width:100%}
+  #spectatorList{max-height:84px;overflow-y:auto}
+  #panelActions{display:flex;gap:8px}
+  #panelActions button{flex:1}
   .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .brow:last-child{margin-bottom:0}
   .blab{font-size:13px;color:#ccc}
@@ -123,15 +124,21 @@
   .piece.sel{outline:4px solid #1e88e5;outline-offset:-2px}
   .piece img{width:100%;height:100%;display:block}
 
-  #rightPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;width:280px;display:flex;flex-direction:column;overflow:hidden;contain:size;margin-bottom:var(--file-gutter-height)}
-  #roomHistoryPanel{flex:none;border-bottom:1px solid #3a3a3a}
-  #roomMoveHistoryTitle,#chatHeader{margin:0;padding:8px 12px;font-weight:600;font-size:13px;border-bottom:1px solid #3a3a3a;color:#aaa}
-  #roomMoveHistory{max-height:168px;overflow-y:auto;list-style:none;margin:0;padding:0 10px;scrollbar-gutter:stable}
+  #roomHistoryPanel,#chatPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;min-width:0}
+  #roomHistoryPanel{padding:12px 14px}
+  #roomMoveHistoryTitle,#chatHeader{margin:0;font-weight:600;font-size:13px;color:#ddd}
+  #roomMoveHistoryTitle{margin-bottom:8px}
+  #roomMoveHistory{max-height:168px;overflow-y:auto;list-style:none;margin:0;padding:0 6px 0 0;scrollbar-gutter:stable}
   .room-history-turn{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:baseline;min-height:28px;padding:6px 0;font:12px/16px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
   .room-history-turn+.room-history-turn{border-top:1px solid #3a3a3a;padding-top:5px}
   .room-history-player,.room-history-empty{color:#aaa;font-family:system-ui,sans-serif}
   .room-history-empty{padding:7px 0;font-size:12px}
-  #chatMessages{flex:1;overflow-y:auto;min-height:0;padding:8px}
+  #roomEvaluation{display:flex;flex-direction:column;gap:8px;min-width:0}
+  #roomEvaluation:not(:has(> :not([hidden]))){display:none}
+  #roomEvaluation .contact-analysis,#roomEvaluation .analysis-permission-note{margin:0}
+  #chatPanel{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+  #chatHeader{padding:10px 12px;border-bottom:1px solid #3a3a3a}
+  #chatMessages{flex:1;overflow-y:auto;min-height:0;padding:10px 12px}
   .chatMsg{margin-bottom:6px;font-size:13px;line-height:1.4;word-wrap:break-word}
   .chatMsg .chatAuthor{font-weight:600;color:#ffb74d}
   /* Seat identity badges — same palette as the turn chip and piece tiles */
@@ -140,12 +147,13 @@
   .seatTag.seatWhite{background:#fff;color:#111}
   .chatMsg .chatTime{color:#666;font-size:11px;margin-left:4px}
   .chatMsg .chatText{color:#ddd}
-  #chatInputWrap{display:flex;gap:6px;padding:8px;border-top:1px solid #3a3a3a}
+  #chatInputWrap{display:flex;gap:6px;padding:10px;border-top:1px solid #3a3a3a}
   #chatInput{flex:1;min-width:0;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:13px}
   #chatInput:focus{outline:none;border-color:#1e88e5}
   #chatSend{padding:6px 12px;font-size:13px}
 
-  #leftColumn{display:flex;flex-direction:column;gap:12px;width:168px}
+  #leftColumn{display:flex;flex-direction:column;gap:12px;min-width:0}
+  #roomDetails{display:flex;flex-direction:column;gap:10px}
   #boardArea{display:flex;flex-direction:column}
   #controlsArea{display:flex;flex-direction:column;margin-left:calc(var(--analysis-width) + 22px)}
   #controls{display:flex;justify-content:space-between;margin-top:12px}
@@ -157,14 +165,15 @@
   #turnBanner.flash{animation:turnflash 1.8s ease forwards}
   @keyframes turnflash{0%{opacity:0;transform:translate(-50%,-12px)}12%{opacity:1;transform:translate(-50%,0)}75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-12px)}}
   .hidden{display:none!important}
-  @media(max-width:820px){
-    #main{--cell-size:min(56px,calc((100vw - 70px - var(--analysis-width))/9));width:min(100%,586px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:12px}
-    #leftColumn,#boardArea,#controlsArea,#rightPanel{grid-column:1;min-width:0}
-    #leftColumn,#leftPanel,#rightPanel{width:100%}
-    #leftColumn{grid-row:1}
+  @media(max-width:940px){
+    #main{--cell-size:min(56px,calc((100cqw - 46px - var(--analysis-width))/9));width:min(100%,586px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto;row-gap:12px}
+    #leftColumn{display:contents}
+    #roomDetails,#boardArea,#controlsArea,#rightPanel,#chatPanel{grid-column:1;min-width:0}
+    #roomDetails{grid-row:1}
     #boardArea{grid-row:2;align-items:center}
     #controlsArea{grid-row:3;margin-left:0}
-    #rightPanel{grid-row:4;min-height:380px;margin-bottom:0}
+    #rightPanel{grid-row:4}
+    #chatPanel{grid-row:5;height:340px}
   }
 </style>
 </head>
@@ -200,22 +209,32 @@
   </div>
   <div id="main">
     <div id="leftColumn">
-      <div id="leftPanel">
-        <div id="roomLabel">Room: <b id="headerRoomName"></b></div>
-        <div id="turnChip">—</div>
-        <div id="playerList"></div>
-        <div id="spectatorSection" class="hidden">
-          <div id="spectatorHeader" class="blab"></div>
-          <div id="spectatorList"></div>
+      <div id="roomDetails">
+        <div id="leftPanel">
+          <div id="roomLabel">Room: <b id="headerRoomName"></b></div>
+          <div id="turnChip">—</div>
+          <div id="playerList"></div>
+          <div id="spectatorSection" class="hidden">
+            <div id="spectatorHeader" class="blab"></div>
+            <div id="spectatorList"></div>
+          </div>
+          <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
+          <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
+          <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
         </div>
-        <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
-        <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
-        <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
+        <div id="panelActions">
+          <button id="concede" disabled style="background:#e53935">Concede</button>
+          <button id="offerDraw" disabled>Offer Draw</button>
+        </div>
       </div>
-      <div id="panelActions">
-        <button id="concede" disabled style="background:#e53935">Concede</button>
-        <button id="offerDraw" disabled>Offer Draw</button>
-      </div>
+      <section id="chatPanel" aria-labelledby="chatHeader">
+        <h2 id="chatHeader">Chat</h2>
+        <div id="chatMessages" tabindex="0"></div>
+        <div id="chatInputWrap">
+          <input id="chatInput" type="text" placeholder="Type a message…" maxlength="500">
+          <button id="chatSend">Send</button>
+        </div>
+      </section>
     </div>
     <div id="boardArea">
       <div id="boardFrame">
@@ -230,22 +249,18 @@
         <button id="undo" disabled>Undo</button>
         <button id="endTurn" disabled>End Turn</button>
       </div>
-      <section id="analysisPanel" aria-label="Position analysis" hidden></section>
-      <p id="analysisNotice" class="analysis-permission-note" hidden></p>
-      <p id="analysisTimingNote" class="analysis-permission-note" hidden>Evaluation uses the last completed turn and updates after End Turn.</p>
     </div>
-    <div id="rightPanel">
+    <aside id="rightPanel" aria-label="Room review">
       <section id="roomHistoryPanel" aria-labelledby="roomMoveHistoryTitle">
         <h2 id="roomMoveHistoryTitle">Move history</h2>
         <ol id="roomMoveHistory" aria-labelledby="roomMoveHistoryTitle" tabindex="0"></ol>
       </section>
-      <div id="chatHeader">Chat</div>
-      <div id="chatMessages"></div>
-      <div id="chatInputWrap">
-        <input id="chatInput" type="text" placeholder="Type a message…" maxlength="500">
-        <button id="chatSend">Send</button>
+      <div id="roomEvaluation">
+        <section id="analysisPanel" aria-label="Position analysis" hidden></section>
+        <p id="analysisNotice" class="analysis-permission-note" hidden></p>
+        <p id="analysisTimingNote" class="analysis-permission-note" hidden>Evaluation uses the last completed turn and updates after End Turn.</p>
       </div>
-    </div>
+    </aside>
   </div>
 </div><!-- /game -->
 

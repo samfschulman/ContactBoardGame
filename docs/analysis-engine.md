@@ -54,9 +54,10 @@ then click an adjacent square to face it. **Undo** and **Redo** step through
 actions, including End Turn. Playing a different action after undoing starts a
 new continuation. Switching to Edit lets you change the displayed position.
 
-The evaluation bar stays beside the board and the engine panel sits in the
-right column. Edit updates the evaluation as you arrange pieces. During Play,
-analysis holds while you move, rotate, or capture and updates after **End Turn**.
+The evaluation bar stays beside the board. The engine panel sits below move
+history in the right column, with position tools on the left. Edit updates the
+evaluation as you arrange pieces. During Play, analysis holds while you move,
+rotate, or capture and updates after **End Turn**.
 An actual game result appears immediately. Multiplayer rooms retain their
 separate evaluation permissions.
 
@@ -86,8 +87,9 @@ are relative to the piece's previous facing, regardless of the board view.
 
 Play history and engine suggestions use the same `public/notation.js` module.
 The move history groups each player's moves, captures, and rotation on one row
-per turn. Turns without a piece action are omitted. Multiplayer rooms show
-the history above chat, with about six turns visible before it scrolls.
+per turn. Turns without a piece action are omitted. About six turns are
+visible before the history scrolls. Multiplayer rooms have chat on the left
+and show history above evaluation on the right.
 
 ## Multiplayer evaluation controls
 
