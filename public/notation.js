@@ -4,6 +4,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(G,R){
   'use strict';
   const LETTERS=Object.freeze({sprinter:'S',kicker:'K',lancer:'L',crusher:'C',blocker:'B'});
+  const ACTION_LABELS=Object.freeze({rotate:'Rotate ',attack:'Capture '});
   const fileLetter=c=>String.fromCharCode(97+c);
   function coordinate(r,c){
     if(!G.inB(r,c)||!Number.isInteger(r)||!Number.isInteger(c))throw new Error('Square is outside the board.');
@@ -35,11 +36,12 @@
     }
     return letter+qualifier+(action.t==='attack'?'x':'')+coordinate(action.r,action.c);
   }
-  function formatTurn(state,actions){
+  function formatTurn(state,actions,{labelSpecialActions=false}={}){
     let next=R.snapshot(state);
     const text=[];
     for(const action of actions||[]){
-      text.push(formatAction(next,action));
+      const label=labelSpecialActions?(ACTION_LABELS[action.t]??''):'';
+      text.push(label+formatAction(next,action));
       next=R.applyAction(next,action,{validate:false});
     }
     return text.join(' · ')||'End turn';

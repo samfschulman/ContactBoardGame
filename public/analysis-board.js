@@ -24,7 +24,7 @@
     const presets=B.presets(),initialPreset=options.initialPreset||'three-lancers';
     let state=options.initialState?R.snapshot(options.initialState):B.preset(presets.some(p=>p.id===initialPreset)?initialPreset:presets[0].id);
     let mode='edit',tool='select',selectedId=null,flipped=false,history=[],historyIndex=0,notice='',noticeError=false;
-    let setup={turn:state.turn,opening:state.turn===0&&!!state.firstTurn[0]};
+    let setup={turn:state.turn,opening:!!state.firstTurn[0]};
     const pieceName=p=>G.TYPES[p.type].name;
     const playerName=owner=>owner===0?'Black':'White';
     const pieceAt=(r,c)=>state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c);
@@ -298,7 +298,13 @@
     function cancelRotation(){
       rotatingPosition=null;message('');render();return true;
     }
-    function setSetupOptions(turn,opening){if(mode!=='edit')return false;if(turn!==0&&turn!==1)throw new Error('Choose Black or White.');setup={turn,opening:turn===0&&!!opening};state=B.preparePlay(state,setup);message('');render();return true;}
+    function setSetupOptions(turn,opening){
+      if(mode!=='edit')return false;
+      if(turn!==0&&turn!==1)throw new Error('Choose Black or White.');
+      setup={turn,opening:!!opening};
+      state=B.preparePlay(state,setup);
+      message('');render();return true;
+    }
     function resetHistory(){
       const initial=R.snapshot(state);
       history=[{state:initial,analysisState:initial,action:null}];
@@ -309,7 +315,13 @@
       if(!state.pieces.some(p=>!p.removed)){message('Place at least one piece before entering Play.',true);render();return false;}
       state=B.preparePlay(state,setup);resetHistory();mode='play';tool='select';selectedId=null;message('');render();return true;
     }
-    function editCurrent(){if(mode==='edit')return true;mode='edit';tool='select';selectedId=null;history=[];historyIndex=0;setup={turn:state.turn,opening:state.turn===0&&!!state.firstTurn[0]};message('Edit the current position. Play will start a new line.');render();return true;}
+    function editCurrent(){
+      if(mode==='edit')return true;
+      const opening=historyIndex===0?setup.opening:!!state.firstTurn[0];
+      setup={turn:state.turn,opening};
+      mode='edit';tool='select';selectedId=null;history=[];historyIndex=0;
+      message('Edit the current position. Play will start a new line.');render();return true;
+    }
     function play(action){
       if(mode!=='play')return false;
       const before=state,next=R.applyAction(before,action),position=R.snapshot(next);
@@ -323,7 +335,7 @@
     function jumpTo(index){if(mode!=='play'||!Number.isInteger(index)||index<0||index>=history.length)return false;historyIndex=index;state=R.snapshot(history[index].state);selectedId=null;message('');render();return true;}
     function rotateSelected(dir){if(mode!=='edit')return false;const p=selected();if(!p)return false;if(!Number.isInteger(dir)||dir<0||dir>3)throw new Error('Choose a cardinal facing.');return editState(B.rotatePiece(state,p.id,dir),pieceName(p)+' facing updated.');}
     function deleteSelected(){const p=selected();return mode==='edit'&&p?removeEditedPiece(p):false;}
-    function loadPreset(id){state=B.preset(id);mode='edit';tool='select';selectedId=null;history=[];historyIndex=0;setup={turn:state.turn,opening:state.turn===0&&!!state.firstTurn[0]};e.preset.value=id;updateDescription();message('Preset loaded.');render();return true;}
+    function loadPreset(id){state=B.preset(id);mode='edit';tool='select';selectedId=null;history=[];historyIndex=0;setup={turn:state.turn,opening:!!state.firstTurn[0]};e.preset.value=id;updateDescription();message('Preset loaded.');render();return true;}
     function clearBoard(){mode='edit';tool='select';selectedId=null;return editState(B.clear(state),'Board cleared. Choose a piece to start building.');}
     function flip(){flipped=!flipped;render();return true;}
     function updateDescription(){const meta=presets.find(p=>p.id===e.preset.value);e.description.textContent=meta?meta.description:'';}

@@ -145,6 +145,32 @@ function normalPlay(f) {
 
 function lastEvaluation(f) { return f.evaluations.at(-1); }
 
+test('switching the setup side preserves Black’s opening preference for play and analysis', t => {
+  for (const opening of [true, false]) {
+    const f = fixture(t);
+    const turnControl = f.control('turn');
+    const openingControl = f.control('opening');
+    openingControl.checked = opening;
+    openingControl.dispatch('change');
+
+    turnControl.value = '1';
+    turnControl.dispatch('change');
+    assert.equal(openingControl.disabled, true);
+    assert.equal(lastEvaluation(f).position.budget.moves, 2);
+    f.controller.startPlay();
+    f.controller.editCurrent();
+
+    turnControl.value = '0';
+    turnControl.dispatch('change');
+    assert.equal(openingControl.checked, opening);
+    assert.equal(openingControl.disabled, false);
+    f.controller.startPlay();
+    const expectedMoves = opening ? 1 : 2;
+    assert.equal(f.controller.getState().position.budget.moves, expectedMoves);
+    assert.equal(lastEvaluation(f).position.budget.moves, expectedMoves);
+  }
+});
+
 test('the analysis board creates its panel permanently enabled in Edit and Play', t => {
   let panelOptions;
   const positions = [];

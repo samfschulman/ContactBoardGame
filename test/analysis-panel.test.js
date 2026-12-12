@@ -212,7 +212,7 @@ test('flipping keeps White-positive scores, fixed notation, and the running sear
   f.panel.setPosition(state, {flipped:false});
   await flush();
   f.workers[0].reply('result', {score:40, completedDepth:2, pv});
-  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Kb10<');
+  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Rotate Kb10<');
   assert.equal(f.bar.getAttribute('aria-valuenow'), '-4');
   assert.equal(f.bar.getAttribute('aria-valuetext'), 'Black favored');
   assert.match(f.root.innerHTML,/Positive favors White/);
@@ -222,7 +222,7 @@ test('flipping keeps White-positive scores, fixed notation, and the running sear
   await flush();
   assert.equal(f.workers.length, 1);
   assert.equal(f.workers[0].terminated, false);
-  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Kb10<');
+  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Rotate Kb10<');
   assert.equal(f.control('score').textContent, '-4.0');
   assert.equal(f.bar.getAttribute('aria-valuenow'), '-4');
   assert.equal(f.black.style.flexGrow, share);

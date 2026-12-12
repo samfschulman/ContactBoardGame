@@ -106,7 +106,7 @@
       if(!allowed||!enabled||!state){controls.suggestion.textContent='';return;}
       const pv=result && result.pv && result.pv.length ? result.pv : result && result.bestTurn && result.bestTurn.length ? [{player:state.turn,actions:result.bestTurn}] : [];
       const lines=state?formatLine(pv,state,flipped):[];
-      controls.suggestion.textContent=lines.length?'Suggested: '+lines[0].text:'';
+      controls.suggestion.textContent=pv.length?'Suggested: '+Notation.formatTurn(state,pv[0].actions,{labelSpecialActions:true}):'';
       for(const line of lines){const li=doc.createElement('li');li.textContent=(line.player===0?'Black: ':'White: ')+line.text;controls.line.appendChild(li);}
     }
     function showStatus() {
