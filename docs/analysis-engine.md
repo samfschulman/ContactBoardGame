@@ -54,9 +54,10 @@ then click an adjacent square to face it. **Undo** and **Redo** step through
 actions, including End Turn. Playing a different action after undoing starts a
 new continuation. Switching to Edit lets you change the displayed position.
 
-The evaluation bar stays beside the board. The engine panel sits in the left
-column and move history sits on the right. Edit updates the
-evaluation as you arrange pieces. During Play, analysis holds while you move,
+The evaluation bar stays beside the board, and the engine panel sits in the
+left column. The right column holds the mode switch at the top. Edit shows
+Pieces and Starting position below it. Play shows move history there.
+The evaluation updates as you arrange pieces in Edit. During Play, analysis holds while you move,
 rotate, or capture and updates after **End Turn**.
 An actual game result appears immediately. Multiplayer rooms retain their
 separate evaluation permissions.
