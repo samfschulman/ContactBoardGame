@@ -7,6 +7,7 @@ const session = require('express-session');
 const { WebSocketServer } = require('ws');
 const G = require('./game');
 const Rules = require('./engine/rules');
+const Notation = require('./public/notation');
 const RoomAnalysis = require('./room-analysis');
 const { RoomManager } = require('./rooms');
 const { initAuth, authMiddleware, loginHandler, callbackHandler, logoutHandler, meHandler } = require('./auth');
@@ -310,6 +311,7 @@ function handleWsConnection(ws, req) {
       if (!room) return;
       room.state = G.freshState(loadSetup());
       room.hist = [];
+      room.moveHistory = [];
       RoomAnalysis.initialize(room);
       initClocks(room);
       room.drawOffer = null;
@@ -391,8 +393,6 @@ function handleWsConnection(ws, req) {
     if (state.over) return;
     if (state.turn !== p) return note(c, 'Not your turn.');
 
-    const cloneState = () => JSON.parse(JSON.stringify(state));
-
     switch (m.t) {
       case 'select': {
         if (m.id === null) return pubRoom(c.roomCode, { t: 'options', id: null, moves: [], attacks: [], canRotate: false });
@@ -412,8 +412,7 @@ function handleWsConnection(ws, req) {
         if (state.budget.moves <= 0) return note(c, 'No moves left this turn.');
         if (state.moved.includes(pc.id)) return note(c, 'That piece already moved this turn.');
         if (!G.moveOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal move.');
-        room.hist.push(cloneState());
-        room.state = Rules.applyAction(state, m, { validate:false });
+        applyPieceAction(room, m);
         recordResult(room);
         pubRoomState(c.roomCode);
         break;
@@ -423,8 +422,7 @@ function handleWsConnection(ws, req) {
         if (!pc || pc.owner !== p || pc.removed) return note(c, 'Bad piece.');
         if (!state.budget.attack) return note(c, 'Attack already used this turn.');
         if (!G.attackOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal attack.');
-        room.hist.push(cloneState());
-        room.state = Rules.applyAction(state, m, { validate:false });
+        applyPieceAction(room, m);
         recordResult(room);
         pubRoomState(c.roomCode);
         break;
@@ -433,14 +431,14 @@ function handleWsConnection(ws, req) {
         const pc = state.pieces.find(x => x.id === m.id);
         if (!pc || pc.owner !== p || pc.removed) return note(c, 'Bad piece.');
         if (!state.budget.rotate) return note(c, 'Rotation already used this turn.');
-        room.hist.push(cloneState());
-        room.state = Rules.applyAction(state, m, { validate:false });
+        if (!Number.isInteger(m.dir)) return note(c, 'Rotation requires an integer facing.');
+        applyPieceAction(room, m);
         pubRoomState(c.roomCode);
         break;
       }
       case 'undo': {
         if (!room.hist.length) return note(c, 'Nothing to undo.');
-        room.state = room.hist.pop();
+        room.state = room.hist.pop().position;
         pubRoomState(c.roomCode);
         break;
       }
@@ -450,6 +448,7 @@ function handleWsConnection(ws, req) {
           room.clocks.times[state.turn] += cfg.increment * 1000;   // finisher's clock
         }
         room.state = Rules.applyAction(state, m, { validate:false });
+        if (room.hist.length) room.moveHistory.push(currentTurnHistory(room));
         room.hist = [];
         RoomAnalysis.commit(room);
         pubRoomState(c.roomCode);
@@ -459,6 +458,21 @@ function handleWsConnection(ws, req) {
   });
 
   ws.on('close', () => cleanupConn(ws));
+}
+
+function applyPieceAction(room, action) {
+  const before = room.state;
+  const notation = Notation.formatAction(before, action);
+  const next = Rules.applyAction(before, action, { validate:false });
+  room.hist.push({ position: JSON.parse(JSON.stringify(before)), notation });
+  room.state = next;
+}
+
+function currentTurnHistory(room) {
+  return {
+    player: room.hist[0].position.turn,
+    actions: room.hist.map(entry => entry.notation),
+  };
 }
 
 // ---------- Match results ----------
@@ -509,6 +523,7 @@ function pubRoomState(code, withHistory) {
       players,
       spectators,
       canUndo: room.hist.length > 0,
+      moveHistory: room.hist.length ? room.moveHistory.concat(currentTurnHistory(room)) : room.moveHistory,
       roomCode: room.code,
       roomName: room.name,
       ownerUserId: room.ownerUserId,

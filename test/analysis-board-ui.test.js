@@ -53,6 +53,12 @@ class FakeElement {
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   removeAttribute(name) { this.attributes.delete(name); }
   appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+  remove() {
+    if (!this.parentNode) return;
+    this.parentNode.children = this.parentNode.children.filter(child => child !== this);
+    this.parentNode = null;
+  }
+  contains(element) { return element === this || this.children.some(child => child.contains(element)); }
   append(...children) { children.forEach(child => this.appendChild(child)); }
   replaceChildren(...children) {
     this.children.forEach(child => { child.parentNode = null; });
@@ -98,6 +104,8 @@ class FakeElement {
 function fixture(t, options = {}) {
   const nodes = new Map();
   const document = {
+    hit: null,
+    elementFromPoint() { return this.hit; },
     createElement(tagName) { return new FakeElement(document, tagName); },
     getElementById(id) {
       if (!nodes.has(id)) { const node = new FakeElement(document); node.id = id; nodes.set(id, node); }
@@ -170,10 +178,72 @@ test('Edit evaluates placements, free moves, rotation and deletion immediately',
   assert.equal(Game.pieceAt(c.getState().position, 6, 7).id, piece.id);
   assert.equal(Game.pieceAt(lastEvaluation(f).position, 3, 2), undefined);
   assert.equal(Game.pieceAt(lastEvaluation(f).position, 6, 7).id, piece.id);
-  f.control('delete').click();
+  f.document.body.dispatch('keydown', {key:'Delete'});
   assert.equal(Game.pieceAt(c.getState().position, 6, 7), undefined);
   assert.deepEqual(lastEvaluation(f).position.pieces, c.getState().position.pieces);
   assert.equal(f.control('eval-bar').hidden, false);
+});
+
+test('Edit drag places, moves and drops pieces off the board', t => {
+  const f = fixture(t), c = f.controller, grid = f.control('grid');
+  const app = f.document.getElementById('analysis-board-app');
+  const square = (r, col) => grid.children.find(node => +node.dataset.row === r && +node.dataset.col === col);
+  const pointer = {pointerId:3,button:0,isPrimary:true,pointerType:'touch',clientX:10,clientY:10};
+  function drag(source, hit) {
+    source.dispatch('pointerdown', pointer);
+    f.document.hit = hit;
+    const release = {...pointer,clientX:50,clientY:30};
+    f.document.body.dispatch('pointermove', release);
+    assert.ok(app.querySelector('.board-drag-piece'));
+    f.document.body.dispatch('pointerup', release);
+    assert.equal(app.querySelector('.board-drag-piece'), null);
+  }
+  c.clearBoard();
+  const palettePiece = f.control('palette').querySelector('[data-piece-type="lancer"]');
+  drag(palettePiece, square(3, 2));
+  const placed = Game.pieceAt(c.getState().position, 3, 2);
+  assert.equal(placed.type, 'lancer');
+  assert.equal(placed.facing, 2);
+
+  c.flip();
+  drag(square(3, 2), square(6, 7));
+  assert.equal(Game.pieceAt(c.getState().position, 3, 2), undefined);
+  assert.equal(Game.pieceAt(c.getState().position, 6, 7).id, placed.id);
+  drag(square(6, 7), f.control('palette'));
+  assert.equal(Game.pieceAt(lastEvaluation(f).position, 6, 7), undefined);
+});
+
+test('a cancelled or gutter drop preserves the board and Play stays click-based', t => {
+  const f = fixture(t), c = f.controller, grid = f.control('grid');
+  const app = f.document.getElementById('analysis-board-app');
+  c.clearBoard();
+  place(f, 0, 'kicker', 3, 3, 2);
+  const slot = () => grid.children[3 * Game.COLS + 3];
+  const pointer = {pointerId:4,button:0,isPrimary:true,clientX:10,clientY:10};
+  const release = {...pointer,clientX:50};
+  const start = c.getState().position;
+
+  slot().dispatch('pointerdown', pointer);
+  f.document.hit = f.control('palette');
+  f.document.body.dispatch('pointermove', release);
+  f.document.body.dispatch('pointercancel', release);
+  assert.equal(app.querySelector('.board-drag-piece'), null);
+  assert.deepEqual(c.getState().position, start);
+
+  slot().dispatch('pointerdown', pointer);
+  f.document.hit = grid;
+  f.document.body.dispatch('pointermove', release);
+  f.document.body.dispatch('pointerup', release);
+  assert.deepEqual(c.getState().position, start);
+
+  normalPlay(f);
+  const playState = c.getState().position;
+  slot().dispatch('pointerdown', pointer);
+  f.document.hit = f.control('palette');
+  f.document.body.dispatch('pointermove', release);
+  assert.equal(app.querySelector('.board-drag-piece'), null);
+  f.document.body.dispatch('pointerup', release);
+  assert.deepEqual(c.getState().position, playState);
 });
 
 test('Play keeps analyzing the last completed turn through moves and history navigation', t => {
@@ -316,11 +386,11 @@ test('the extended board renders and flips both corners and ranks without changi
   assert.equal(c.getState().selectedId, white.id);
   grid.children.at(-1).click();
   assert.equal(c.getState().selectedId, piece.id);
-  assert.equal(f.control('facing').value, '0');
-  f.control('facing').value = '1';
-  f.control('facing').dispatch('change');
-  f.control('rotate').click();
-  assert.equal(Game.pieceAt(c.getState().position, 0, 0).facing, 3);
+  grid.children.at(-1).click();
+  const target=grid.children.at(-2);
+  assert.match(target.getAttribute('aria-label'), /rotate Crusher west/);
+  target.click();
+  assert.equal(Game.pieceAt(c.getState().position, 0, 0).facing, 1);
   assert.equal(Game.pieceAt(c.getState().position, lastRow, lastFile).facing, 0);
   assert.equal(c.selectSquare(Game.ROWS, 0), false);
 });

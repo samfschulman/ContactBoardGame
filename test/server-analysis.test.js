@@ -13,6 +13,7 @@ const RoomAnalysis=require('../room-analysis');
 const ClientAnalysis=require('../public/room-analysis');
 const Evaluation=require('../engine/evaluate');
 const Rooms=require('../rooms');
+const Notation=require('../public/notation');
 
 const clone=value=>JSON.parse(JSON.stringify(value));
 
@@ -42,7 +43,7 @@ async function serverFixture(setup) {
     statSync(file){assert.equal(file,setupPath);if(setup)return{mtimeMs:1};const error=new Error('No custom test setup');error.code='ENOENT';throw error;},
     readFileSync(file){assert.equal(file,setupPath);return JSON.stringify(setup);},
   };
-  const dependencies={express,http:{createServer:()=>httpServer},path,fs:mockFs,events:{EventEmitter},'express-session':session,ws:{WebSocketServer:MockWebSocketServer},'./game':Game,'./engine/rules':Rules,'./room-analysis':RoomAnalysis,'./rooms':Rooms,'./auth':auth};
+  const dependencies={express,http:{createServer:()=>httpServer},path,fs:mockFs,events:{EventEmitter},'express-session':session,ws:{WebSocketServer:MockWebSocketServer},'./game':Game,'./engine/rules':Rules,'./public/notation':Notation,'./room-analysis':RoomAnalysis,'./rooms':Rooms,'./auth':auth};
   const context=vm.createContext({
     require(name){assert.ok(Object.hasOwn(dependencies,name),'unexpected dependency '+name);return dependencies[name];},
     __dirname:root,
@@ -121,6 +122,7 @@ for(const action of ['move','attack']) test('a winning '+action+' on the new hom
   assert.equal(room.state.over,true);
   assert.equal(room.state.winner,1);
   assert.equal(white.lastState().analysis.winner,1);
+  assert.deepEqual(white.lastState().moveHistory,[{player:1,actions:[action==='attack'?'Kxe1':'Ke1']}]);
   assert.deepEqual(white.lastState().analysis.position,committed);
   let matches;
   h.routes.get('/api/matches')({}, {json(rows){matches=clone(rows);}});
@@ -231,6 +233,38 @@ test('server attack remains uncommitted until End Turn, including captured-piece
     assert.equal(ws.lastState().analysis.position.pieces[1].removed,true);
     assert.equal(ws.lastState().analysis.revision,revision+1);
   }
+});
+
+test('room move history groups canonical piece actions and follows undo, joins and new games',async()=>{
+  const h=await serverFixture({objectives:[[6,4]],pieces:[
+    {owner:0,type:'kicker',r:3,c:2,facing:0},
+    {owner:1,type:'kicker',r:3,c:4,facing:0},
+    {owner:1,type:'sprinter',r:9,c:8,facing:0},
+  ]});
+  const black=h.connect('black'),room=h.create(black,false);
+  const white=h.join(h.connect('white'),room,true),spectator=h.join(h.connect('watcher'),room,false);
+  assert.deepEqual(spectator.lastState().moveHistory,[]);
+  black.receive({t:'move',id:0,r:3,c:3});
+  black.receive({t:'rotate',id:0,dir:1});
+  black.receive({t:'attack',id:0,r:3,c:4});
+  const expected=[{player:0,actions:['Kd10','Kd10>','Kxe10']}];
+  for(const ws of [black,white,spectator]) assert.deepEqual(ws.lastState().moveHistory,expected);
+  const late=h.join(h.connect('late'),room,false);
+  assert.deepEqual(late.lastState().moveHistory,expected);
+  black.receive({t:'undo'});
+  assert.deepEqual(late.lastState().moveHistory,[{player:0,actions:['Kd10','Kd10>']}]);
+  black.receive({t:'attack',id:0,r:3,c:4});
+  black.receive({t:'endTurn'});
+  white.receive({t:'endTurn'});
+  assert.deepEqual(late.lastState().moveHistory,expected,'ending or passing does not create history rows');
+  black.receive({t:'move',id:0,r:4,c:4});
+  assert.deepEqual(late.lastState().moveHistory,[...expected,{player:0,actions:['Ke9']}]);
+  black.close();
+  const reconnected=h.connect('black');
+  assert.deepEqual(reconnected.lastState().moveHistory,[...expected,{player:0,actions:['Ke9']}]);
+  reconnected.receive({t:'newGame'});
+  assert.deepEqual(late.lastState().moveHistory,[]);
+  assert.deepEqual(reconnected.lastState().moveHistory,[]);
 });
 
 test('actual new-game handler preserves room policy and advances its committed revision',async()=>{

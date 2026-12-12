@@ -90,6 +90,7 @@ test('standalone preview serves its browser engine and setups without authentica
     const messages=[];
     const context=vm.createContext({
       performance:{now:()=>0},
+      fetch:get,
       self:{postMessage:message=>messages.push(message)},
       importScripts:(...routes)=>{
         for(const route of routes) vm.runInContext(sources[route],context,{filename:route});
@@ -134,7 +135,7 @@ test('standalone preview serves its browser engine and setups without authentica
       ],
     });
     state.firstTurn=[false,false];state.budget=Game.budgetFor(false);
-    await context.self.onmessage({data:{type:'analyze',requestId:2,engine:'learned',state,options:{timeMs:500,maxDepth:2}}});
+    await context.self.onmessage({data:{type:'analyze',requestId:2,state,options:{timeMs:500,maxDepth:2}}});
     const reply=messages.at(-1);
     assert.equal(reply.type,'result',reply.error);
     assert.equal(reply.result.forced,true);
@@ -150,7 +151,7 @@ test('standalone preview serves its browser engine and setups without authentica
   for (const [failure, fetch] of [
     ['missing weights', async () => ({ok:false})],
     ['incompatible weights', async () => ({ok:true,json:async () => ({version:-1})})],
-  ]) await t.test('the worker runs Classic when it receives '+failure, async () => {
+  ]) await t.test('the worker reports a model load error for '+failure, async () => {
     const messages=[];
     const context=vm.createContext({
       performance:{now:()=>0}, fetch,
@@ -161,15 +162,13 @@ test('standalone preview serves its browser engine and setups without authentica
     });
     vm.runInContext(sources['/analysis-worker.js'],context);
     const state=Game.freshState();
-    await context.self.onmessage({data:{type:'analyze',requestId:1,state,options:{maxDepth:2}}});
-    const classic=messages.at(-1).result;
-    await context.self.onmessage({data:{type:'analyze',requestId:2,engine:'learned',state,options:{maxDepth:2}}});
-    const reply=messages.at(-1);
-    assert.equal(reply.type,'result',reply.error);
+    // Older pages could still send an engine preference while a worker reloads.
+    await context.self.onmessage({data:{type:'analyze',requestId:2,engine:'classic',state,options:{maxDepth:2}}});
+    assert.equal(messages.length,1);
+    const [reply]=messages;
+    assert.equal(reply.type,'error');
     assert.equal(reply.requestId,2);
-    assert.equal(reply.result.engineFallback,true);
-    assert.equal(reply.result.score,classic.score);
-    assert.deepEqual(reply.result.pv,classic.pv);
+    assert.match(reply.error,/contact.*(model|weights)/i);
   });
 
   for(const name of ['original','new']) await t.test('setup '+name+' produces the repository layout and a fresh turn budget', async () => {

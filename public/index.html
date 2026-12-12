@@ -69,7 +69,7 @@
   #topBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #topBar .statusText{flex:1;text-align:center;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #topBar .barButtons{display:flex;gap:8px;flex-shrink:0}
-  #main{--analysis-width:0px;display:grid;grid-template-columns:168px max-content 280px;grid-template-rows:auto auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
+  #main{--analysis-width:0px;--file-gutter-height:22px;--cell-size:min(56px,calc((100vw - 554px - var(--analysis-width))/9));display:grid;grid-template-columns:168px max-content 280px;grid-template-rows:auto auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
   #main:has(#analysisBar:not([hidden])){--analysis-width:36px}
   #leftColumn{grid-column:1;grid-row:1/3}
   #boardArea{grid-column:2;grid-row:1}
@@ -102,14 +102,14 @@
   .dot.gray.off{background:#404040}
 
   /* ---- Board coordinate gutters (rank left, file bottom) ---- */
-  #boardFrame{display:grid;grid-template-columns:var(--analysis-width) 22px auto;grid-template-rows:auto 22px;width:max-content}
+  #boardFrame{display:grid;grid-template-columns:var(--analysis-width) 22px auto;grid-template-rows:auto var(--file-gutter-height);width:max-content}
   #analysisBar{grid-column:1;grid-row:1}
   #rankGutter{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:2px;padding:4px 6px 4px 0}
   #fileGutter{grid-column:3;grid-row:2;display:flex;gap:2px;padding:6px 4px 0 4px}
   .coordLabel{color:#888;font-size:11px;display:flex;align-items:center;justify-content:center;user-select:none;font-variant-numeric:tabular-nums}
-  .rankLabel{width:16px;height:56px}
-  .fileLabel{width:56px;height:16px}
-  #board{grid-column:3;grid-row:1;position:relative;display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(13,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
+  .rankLabel{width:16px;height:var(--cell-size)}
+  .fileLabel{width:var(--cell-size);height:16px}
+  #board{grid-column:3;grid-row:1;position:relative;display:grid;grid-template-columns:repeat(9,var(--cell-size));grid-template-rows:repeat(13,var(--cell-size));gap:2px;background:#000;padding:4px;border-radius:6px}
   #board.board-locked{pointer-events:none}
   #board.board-locked::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.45);border-radius:6px;z-index:10;pointer-events:none}
   .cell{position:relative;background:#bbb;cursor:pointer}
@@ -123,8 +123,14 @@
   .piece.sel{outline:4px solid #1e88e5;outline-offset:-2px}
   .piece img{width:100%;height:100%;display:block}
 
-  #rightPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;width:280px;display:flex;flex-direction:column;overflow:hidden;contain:size}
-  #chatHeader{padding:8px 12px;font-weight:600;font-size:13px;border-bottom:1px solid #3a3a3a;color:#aaa}
+  #rightPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;width:280px;display:flex;flex-direction:column;overflow:hidden;contain:size;margin-bottom:var(--file-gutter-height)}
+  #roomHistoryPanel{flex:none;border-bottom:1px solid #3a3a3a}
+  #roomMoveHistoryTitle,#chatHeader{margin:0;padding:8px 12px;font-weight:600;font-size:13px;border-bottom:1px solid #3a3a3a;color:#aaa}
+  #roomMoveHistory{max-height:168px;overflow-y:auto;list-style:none;margin:0;padding:0 10px;scrollbar-gutter:stable}
+  .room-history-turn{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:baseline;min-height:28px;padding:6px 0;font:12px/16px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+  .room-history-turn+.room-history-turn{border-top:1px solid #3a3a3a;padding-top:5px}
+  .room-history-player,.room-history-empty{color:#aaa;font-family:system-ui,sans-serif}
+  .room-history-empty{padding:7px 0;font-size:12px}
   #chatMessages{flex:1;overflow-y:auto;min-height:0;padding:8px}
   .chatMsg{margin-bottom:6px;font-size:13px;line-height:1.4;word-wrap:break-word}
   .chatMsg .chatAuthor{font-weight:600;color:#ffb74d}
@@ -135,7 +141,7 @@
   .chatMsg .chatTime{color:#666;font-size:11px;margin-left:4px}
   .chatMsg .chatText{color:#ddd}
   #chatInputWrap{display:flex;gap:6px;padding:8px;border-top:1px solid #3a3a3a}
-  #chatInput{flex:1;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:13px}
+  #chatInput{flex:1;min-width:0;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:13px}
   #chatInput:focus{outline:none;border-color:#1e88e5}
   #chatSend{padding:6px 12px;font-size:13px}
 
@@ -151,6 +157,15 @@
   #turnBanner.flash{animation:turnflash 1.8s ease forwards}
   @keyframes turnflash{0%{opacity:0;transform:translate(-50%,-12px)}12%{opacity:1;transform:translate(-50%,0)}75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-12px)}}
   .hidden{display:none!important}
+  @media(max-width:820px){
+    #main{--cell-size:min(56px,calc((100vw - 70px - var(--analysis-width))/9));width:min(100%,586px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;row-gap:12px}
+    #leftColumn,#boardArea,#controlsArea,#rightPanel{grid-column:1;min-width:0}
+    #leftColumn,#leftPanel,#rightPanel{width:100%}
+    #leftColumn{grid-row:1}
+    #boardArea{grid-row:2;align-items:center}
+    #controlsArea{grid-row:3;margin-left:0}
+    #rightPanel{grid-row:4;min-height:380px;margin-bottom:0}
+  }
 </style>
 </head>
 <body>
@@ -220,6 +235,10 @@
       <p id="analysisTimingNote" class="analysis-permission-note" hidden>Evaluation uses the last completed turn and updates after End Turn.</p>
     </div>
     <div id="rightPanel">
+      <section id="roomHistoryPanel" aria-labelledby="roomMoveHistoryTitle">
+        <h2 id="roomMoveHistoryTitle">Move history</h2>
+        <ol id="roomMoveHistory" aria-labelledby="roomMoveHistoryTitle" tabindex="0"></ol>
+      </section>
       <div id="chatHeader">Chat</div>
       <div id="chatMessages"></div>
       <div id="chatInputWrap">
@@ -359,6 +378,7 @@ function connect(){
           chatLoaded = true;
         }
         if(m.state.roomCode && !inRoom) enterGameView();
+        renderMoveHistory(m.state.moveHistory, m.state.roomCode);
         if(inRoom) render();
         updateRoomAnalysis();
         maybeTurnFlash();
@@ -414,6 +434,7 @@ function flash(t){
 // ---------- View switching ----------
 function enterLobbyView(){
   roomAnalysis.clear();
+  renderMoveHistory();
   document.getElementById('lobby').style.display='block';
   document.getElementById('lobbyTopBar').style.display='flex';
   document.getElementById('game').style.display='none';
@@ -427,6 +448,38 @@ function enterGameView(){
   document.getElementById('lobbyTopBar').style.display='none';
   document.getElementById('game').style.display='flex';
   document.getElementById('headerRoomName').textContent = myRoomName || myRoomCode || '';
+}
+
+let historyRoomCode = null, renderedMoveHistory = null;
+function renderMoveHistory(rows = [], roomCode = null) {
+  const key = JSON.stringify(rows);
+  const changedRoom = historyRoomCode !== roomCode;
+  if (!changedRoom && key === renderedMoveHistory) return;
+  const list = document.getElementById('roomMoveHistory');
+  const scrollTop = list.scrollTop;
+  const followLatest = changedRoom || list.scrollHeight - scrollTop - list.clientHeight < 16;
+  const content = document.createDocumentFragment();
+  for (const turn of rows) {
+    const row = document.createElement('li');
+    const player = document.createElement('span');
+    const actions = document.createElement('span');
+    row.className = 'room-history-turn';
+    player.className = 'room-history-player';
+    player.textContent = turn.player === 0 ? 'Black' : 'White';
+    actions.textContent = turn.actions.join(' · ');
+    row.append(player, actions);
+    content.appendChild(row);
+  }
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.className = 'room-history-empty';
+    empty.textContent = 'No moves yet.';
+    content.appendChild(empty);
+  }
+  list.replaceChildren(content);
+  list.scrollTop = followLatest ? list.scrollHeight : scrollTop;
+  historyRoomCode = roomCode;
+  renderedMoveHistory = key;
 }
 
 // ---------- Chat ----------

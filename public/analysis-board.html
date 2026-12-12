@@ -31,17 +31,12 @@
     <aside class="tools-column" aria-label="Position tools">
       <section class="tool-card">
         <div class="mode-switch" aria-label="Board mode"><button id="board-mode-edit" type="button" aria-pressed="true">Edit</button><button id="board-mode-play" type="button" aria-pressed="false">Play</button></div>
-        <p id="board-mode-help" class="tool-help">Place pieces or select one to move, rotate, or remove.</p>
+        <p id="board-mode-help" class="tool-help">Drag pieces onto, around, or off the board. Select a piece twice, then choose an adjacent square to rotate.</p>
         <div class="setup-controls edit-only"><label>Side to move<select id="board-turn"><option value="0">Black</option><option value="1">White</option></select></label><label class="check-label"><input id="board-opening" type="checkbox"> Black opening turn</label></div>
       </section>
       <section id="board-editor" class="tool-card">
         <div class="section-heading"><h2>Pieces</h2><div class="edit-tools"><button id="board-select-tool" class="button small" type="button" aria-pressed="true">Select / move</button><button id="board-erase-tool" class="button small" type="button" aria-pressed="false">Erase</button></div></div>
         <div id="board-palette" class="piece-palette"></div>
-      </section>
-      <section class="tool-card selection-card edit-only">
-        <h2>Selected piece</h2><p id="board-selection" class="tool-help">Select a piece on the board.</p>
-        <label>Facing on screen<select id="board-facing"><option value="0">North ↑</option><option value="1">East →</option><option value="2">South ↓</option><option value="3">West ←</option></select></label>
-        <div class="selection-actions"><button id="board-rotate" class="button" type="button">Apply facing</button><button id="board-delete" class="button danger quiet" type="button">Remove</button></div>
       </section>
       <section class="tool-card edit-only">
         <h2>Starting position</h2><label class="visually-hidden" for="board-preset">Preset</label><select id="board-preset"></select><p id="board-preset-description" class="tool-help"></p>

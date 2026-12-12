@@ -67,37 +67,28 @@ function fixture(t, overrides = {}) {
 const flush = () => sleep(5);
 const clone = value => JSON.parse(JSON.stringify(value));
 
-test('Learned is the default, and a saved Classic choice applies to either board', async t => {
-  const saved=new Map();
+test('both boards default to 30 seconds and ignore the old engine preference', async t => {
+  const saved=new Map([['contact.analysis.engine','classic']]);
   const storage={getItem:key=>saved.get(key),setItem(key,value){saved.set(key,value);}};
   const standalone=fixture(t,{alwaysEnabled:true,storage}), state=Game.freshState();
   standalone.panel.setPosition(state);
   await flush();
-  const learned=standalone.workers[0];
-  assert.equal(standalone.control('engine').value,'learned');
-  assert.equal(learned.messages[0].engine,'learned');
-  standalone.control('engine').value='classic';
-  standalone.control('engine').dispatch('change');
-  assert.equal(saved.get('contact.analysis.engine'),'classic');
-  assert.equal(learned.terminated,true);
-  learned.reply('result',{score:20,completedDepth:2,pv:[]});
-  assert.equal(standalone.control('score').textContent,'…');
-  await flush();
-  assert.equal(standalone.workers[1].messages[0].engine,'classic');
-  assert.deepEqual(standalone.workers[1].messages[0].state,Panel.snapshot(state));
+  const request=standalone.workers[0].messages[0];
+  assert.doesNotMatch(standalone.root.innerHTML,/data-analysis="engine"|Classic/);
+  assert.equal(standalone.control('time').value,'30000');
+  assert.equal(request.options.timeMs,30000);
+  assert.equal(request.engine,undefined);
+  assert.deepEqual(request.state,Panel.snapshot(state));
 
   const room=fixture(t,{allowed:false,storage});
   room.panel.setPosition(state);
-  assert.equal(room.control('engine').disabled,true);
-  room.control('engine').value='learned';
-  room.control('engine').dispatch('change');
-  assert.equal(saved.get('contact.analysis.engine'),'classic');
-  assert.equal(room.control('engine').value,'classic');
+  assert.equal(room.control('time').disabled,true);
   room.panel.setAccess(true);
   room.panel.setPosition(state);
   await flush();
-  assert.equal(room.control('engine').disabled,false);
-  assert.equal(room.workers[0].messages[0].engine,'classic');
+  assert.doesNotMatch(room.root.innerHTML,/data-analysis="engine"|Classic/);
+  assert.equal(room.control('time').disabled,false);
+  assert.equal(room.workers[0].messages[0].options.timeMs,30000);
 });
 
 test('a verified odd-depth forced win displays while the game is still in play', async t => {
@@ -108,16 +99,6 @@ test('a verified odd-depth forced win displays while the game is still in play',
   assert.equal(f.control('score').textContent,'Black forced win in 2');
   assert.equal(f.control('status').textContent,'Forced win verified');
   assert.equal(f.bar.getAttribute('aria-valuetext'),'Black forced win in 2 turns');
-});
-
-test('a Classic fallback is visible without modifying the engine preference', async t => {
-  const f=fixture(t);
-  f.panel.setPosition(Game.freshState());
-  await flush();
-  f.workers[0].reply('result',{score:-15,completedDepth:2,engineFallback:true,pv:[]});
-  assert.equal(f.control('score').textContent,'-1.5');
-  assert.equal(f.control('status').textContent,'Classic fallback · 2 turns searched');
-  assert.equal(f.control('engine').value,'learned');
 });
 
 test('always-enabled analysis stays visible despite a saved off preference and cannot overwrite room preferences', async t => {
@@ -183,14 +164,14 @@ test('a finished worker is reused while stale results stay isolated and active s
   assert.equal(f.workers.length, 1);
   const first = f.workers[0], firstId = first.messages[0].requestId;
   first.reply('result', {score:40, completedDepth:2, pv:[]});
-  assert.equal(f.control('score').textContent, '+4.0');
+  assert.equal(f.control('score').textContent, '-4.0');
   const action = Rules.actions(initial).find(a => a.t === 'move');
   const moved = Rules.applyAction(Rules.applyAction(initial, action), {t:'endTurn'});
   f.panel.setPosition(moved, {flipped:false});
   assert.equal(first.terminated, false);
   first.reply('result', {score:900, pv:[]});
   assert.equal(f.control('score').textContent, '…');
-  assert.equal(f.bar.getAttribute('aria-valuenow'), '4');
+  assert.equal(f.bar.getAttribute('aria-valuenow'), '-4');
   assert.match(f.bar.getAttribute('aria-valuetext'), /^Previous position/);
   assert.equal(f.control('suggestion').textContent, '');
   await flush();
@@ -200,7 +181,7 @@ test('a finished worker is reused while stale results stay isolated and active s
   first.reply('result', {score:800, pv:[]}, firstId);
   assert.equal(f.control('score').textContent, '…');
   first.reply('progress', {score:-30, completedDepth:2, pv:[]});
-  assert.equal(f.control('score').textContent, '-3.0');
+  assert.equal(f.control('score').textContent, '+3.0');
   f.panel.setPosition(initial, {flipped:false});
   assert.equal(first.terminated, true);
   first.reply('result', {score:700, pv:[]});
@@ -208,7 +189,7 @@ test('a finished worker is reused while stale results stay isolated and active s
   assert.equal(f.workers.length, 2);
   assert.equal(f.control('score').textContent, '…');
   f.workers[1].reply('result', {score:10, completedDepth:2, pv:[]});
-  assert.equal(f.control('score').textContent, '+1.0');
+  assert.equal(f.control('score').textContent, '-1.0');
 });
 
 test('clock/chat-only updates preserve the running search and score', async t => {
@@ -222,17 +203,19 @@ test('clock/chat-only updates preserve the running search and score', async t =>
   assert.equal(f.workers.length, 1);
   assert.equal(worker.terminated, false);
   assert.equal(f.panel.getState().requestId, id);
-  assert.equal(f.control('score').textContent, '+2.5');
+  assert.equal(f.control('score').textContent, '-2.5');
 });
 
-test('flipping the view changes bar orientation without relabeling notation or restarting search', async t => {
+test('flipping keeps White-positive scores, fixed notation, and the running search', async t => {
   const f = fixture(t), state = Game.freshState(), piece = state.pieces[0];
   const pv = [{player:0, actions:[{t:'move',id:piece.id,r:3,c:1},{t:'rotate',id:piece.id,dir:1}]}];
   f.panel.setPosition(state, {flipped:false});
   await flush();
   f.workers[0].reply('result', {score:40, completedDepth:2, pv});
   assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Kb10<');
-  assert.equal(f.bar.getAttribute('aria-valuenow'), '4');
+  assert.equal(f.bar.getAttribute('aria-valuenow'), '-4');
+  assert.equal(f.bar.getAttribute('aria-valuetext'), 'Black favored');
+  assert.match(f.root.innerHTML,/Positive favors White/);
   assert.ok(+f.black.style.flexGrow > +f.white.style.flexGrow);
   const share = f.black.style.flexGrow;
   f.panel.setPosition(state, {flipped:true});
@@ -240,9 +223,15 @@ test('flipping the view changes bar orientation without relabeling notation or r
   assert.equal(f.workers.length, 1);
   assert.equal(f.workers[0].terminated, false);
   assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Kb10<');
-  assert.equal(f.control('score').textContent, '+4.0');
+  assert.equal(f.control('score').textContent, '-4.0');
+  assert.equal(f.bar.getAttribute('aria-valuenow'), '-4');
   assert.equal(f.black.style.flexGrow, share);
   assert.equal(f.bar.dataset.flipped, 'true');
+  f.workers[0].reply('result', {score:-40, completedDepth:2, pv});
+  assert.equal(f.control('score').textContent, '+4.0');
+  assert.equal(f.bar.getAttribute('aria-valuenow'), '4');
+  assert.equal(f.bar.getAttribute('aria-valuetext'), 'White favored');
+  assert.ok(+f.white.style.flexGrow > +f.black.style.flexGrow);
 });
 
 test('disable cancels analysis, stale callbacks stay ignored, and re-enable starts fresh', async t => {
@@ -273,7 +262,7 @@ test('disable cancels analysis, stale callbacks stay ignored, and re-enable star
   assert.equal(f.bar.hidden, false);
   assert.equal(f.control('content').hidden, false);
   f.workers[1].reply('result', {score:20, completedDepth:2, pv:[]});
-  assert.equal(f.control('score').textContent, '+2.0');
+  assert.equal(f.control('score').textContent, '-2.0');
 });
 
 test('terminal Black winner zero is recognized without starting a worker', async t => {
@@ -287,7 +276,7 @@ test('terminal Black winner zero is recognized without starting a worker', async
   assert.equal(f.black.style.flexGrow, '1');
   assert.equal(f.white.style.flexGrow, '0');
   assert.equal(f.bar.getAttribute('aria-valuetext'), 'Black wins');
-  assert.equal(f.bar.getAttribute('aria-valuenow'), '20');
+  assert.equal(f.bar.getAttribute('aria-valuenow'), '-20');
 });
 
 test('a future selective winning line is not displayed as an already-finished game', async t => {
@@ -352,9 +341,11 @@ test('worker errors retain the last searched score and old errors do not poison 
   first.reply('progress',{score:20,depth:2,pv:[]});
   first.onerror(new Error('worker failed'));
   assert.equal(first.terminated,true);
-  assert.equal(f.control('score').textContent,'+2.0');
+  assert.equal(f.control('score').textContent,'-2.0');
   assert.equal(f.control('status').textContent,'Analysis unavailable');
   assert.equal(f.control('status').classList.contains('analysis-error'),true);
+  f.panel.setPosition(initial,{hold:true});
+  assert.equal(f.control('status').textContent,'Analysis unavailable');
   const moved=Rules.applyAction(initial,Rules.actions(initial).find(a=>a.t==='move'));
   f.panel.setPosition(moved);
   await flush();
@@ -402,14 +393,14 @@ test('a partial turn holds the displayed score and suggestion without restarting
   f.panel.setPosition(state,{hold:true});
   worker.reply('progress',{score:-30,completedDepth:4,bestTurn:[{t:'endTurn'}]});
   await flush();
-  assert.equal(f.control('score').textContent,'+2.0');
+  assert.equal(f.control('score').textContent,'-2.0');
   assert.equal(f.control('suggestion').textContent,suggestion);
   assert.match(f.control('status').textContent,/updates after End Turn/);
   assert.equal(f.workers.length,1);
   assert.equal(worker.terminated,false);
 
   f.panel.setPosition(state,{hold:false});
-  assert.equal(f.control('score').textContent,'-3.0');
+  assert.equal(f.control('score').textContent,'+3.0');
   f.panel.setPosition(state,{hold:true});
   worker.reply('result',{score:50,completedDepth:6,pv:[]});
   const next=Rules.applyAction(Rules.applyAction(state,move),{t:'endTurn'});
@@ -433,28 +424,28 @@ test('a transposed suggested turn preserves its reply until fresh comparable ana
   worker.reply('result',{score:-5,completedDepth:4,pv});
   const blackShare=f.black.style.flexGrow;
   f.panel.setPosition(next);
-  assert.equal(f.control('score').textContent,'-0.5');
+  assert.equal(f.control('score').textContent,'+0.5');
   assert.equal(f.black.style.flexGrow,blackShare);
   assert.match(f.control('status').textContent,/From suggested line · 3 turns remaining/);
   assert.equal(f.control('line').children[0].textContent.startsWith('White: '),true);
   await flush();
   assert.deepEqual(worker.messages[1].options.prior,{key:Rules.stateKey(next),score:-5,depth:3,pv:pv.slice(1)});
   worker.reply('progress',{score:30,completedDepth:2,pv:pv.slice(1)});
-  assert.equal(f.control('score').textContent,'-0.5');
+  assert.equal(f.control('score').textContent,'+0.5');
   worker.reply('result',{score:30,completedDepth:2,pv:pv.slice(1)});
-  assert.equal(f.control('score').textContent,'-0.5');
+  assert.equal(f.control('score').textContent,'+0.5');
   assert.equal(f.control('status').textContent,'From suggested line · 3 turns remaining');
 
   const afterReply=[whiteMove,end].reduce((state,action)=>Rules.applyAction(state,action),next);
   f.panel.setPosition(afterReply);
-  assert.equal(f.control('score').textContent,'-0.5');
+  assert.equal(f.control('score').textContent,'+0.5');
   await flush();
   assert.deepEqual(worker.messages[2].options.prior,{key:Rules.stateKey(afterReply),score:-5,depth:2,pv:pv.slice(2)});
   worker.reply('progress',{score:12,completedDepth:3,pv:pv.slice(2)});
-  assert.equal(f.control('score').textContent,'+1.2');
+  assert.equal(f.control('score').textContent,'-1.2');
   assert.equal(f.control('status').textContent,'3 turns searched · thinking…');
   worker.reply('result',{score:12,completedDepth:3,pv:pv.slice(2)});
-  assert.equal(f.control('score').textContent,'+1.2');
+  assert.equal(f.control('score').textContent,'-1.2');
   assert.equal(f.control('status').textContent,'3 turns searched');
 });
 
@@ -471,7 +462,7 @@ test('an invalid reply is not carried and verified wins bypass inherited score a
   valid.panel.setPosition(next);
   assert.match(invalid.control('status').textContent,/^Previous position/);
   assert.equal(invalid.control('suggestion').textContent,'');
-  assert.equal(valid.control('score').textContent,'+0.6');
+  assert.equal(valid.control('score').textContent,'-0.6');
   await flush();
   assert.equal(invalid.workers[0].messages[1].options.prior,undefined);
   const worker=valid.workers[0];
@@ -493,7 +484,7 @@ test('the first search result waits while an unfinished turn is on the board', a
   assert.equal(f.bar.getAttribute('aria-valuetext'),'Evaluation pending');
   assert.match(f.control('status').textContent,/updates after End Turn/);
   f.panel.setPosition(state,{hold:false});
-  assert.equal(f.control('score').textContent,'+1.2');
+  assert.equal(f.control('score').textContent,'-1.2');
   assert.equal(f.control('status').textContent,'2 turns searched');
 });
 

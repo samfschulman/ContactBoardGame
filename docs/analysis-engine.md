@@ -1,10 +1,9 @@
 # Contact analysis engine
 
 The analysis engine runs in a browser Web Worker. It searches sequences of
-complete player turns and displays a Black-positive advantage score in Kicker
-material units. **Learned** is the default on the analysis board and in
-multiplayer when the viewer can use evaluation. Choose **Classic** to use the
-same turn search with the handcrafted evaluation and move ordering.
+complete player turns and displays an advantage score in Kicker material units.
+Positive scores favor White and negative scores favor Black. The analysis
+board and multiplayer rooms use the **Learned** engine.
 
 The bundled policy was fine-tuned on 601 self-play games on the 13×9 board
 using the original, three-lancer, and wide three-lancer setups. Training
@@ -12,9 +11,8 @@ compares complete turns, including whether a second movement is better than
 ending at the same position. The prior value head contributes a small outcome
 estimate when scoring the end of a searched line. A bounded rules search
 verifies all legal replies before displaying
-**Forced win**. Longer selective lines appear as **Winning line**. If the
-worker cannot load the trained model, it shows **Classic fallback** and
-continues analysis.
+**Forced win**. Longer selective lines appear as **Winning line**. The analysis
+panel shows an error if the worker cannot load the trained model.
 
 ## Try it locally
 
@@ -40,10 +38,11 @@ change a multiplayer position.
 The analysis board is also available from the login screen and needs no room or
 sign-in. Everything on this board stays in the browser.
 
-In **Edit** mode, use either color's piece palette to place or replace pieces on
-any square. Select existing pieces to move them freely or change their facing;
-use the eraser to remove pieces. There are no inventory limits. Choose the side
-to play and whether Black should use its reduced opening budget before playing.
+In **Edit** mode, drag either color's pieces from the palette onto the board.
+Drag a piece between squares to move it or off the board to remove it. To
+rotate a piece, select it, click or tap it again, and choose an adjacent square.
+There are no inventory limits. Choose the side to play and whether Black
+should use its reduced opening budget before playing.
 
 Presets include the original layout, the Git three-lancer layout, the wider
 three-lancer layout from the sketch, the earlier one-lancer trial with fast wings,
@@ -61,7 +60,8 @@ analysis holds while you move, rotate, or capture and updates after **End Turn**
 An actual game result appears immediately. Multiplayer rooms retain their
 separate evaluation permissions.
 
-The thinking-time menu offers 0.5, 1, 3, 5, 10, 15 and 30 seconds, plus one minute.
+The thinking-time menu defaults to 30 seconds and also offers 0.5, 1, 3, 5, 10
+and 15 seconds, plus one minute.
 The engine deepens until the time budget expires or it reaches the 24-turn
 safety limit. It needs at least two completed turns to score a new position
 with a full reply. When a played turn reaches the first position in the
@@ -86,7 +86,8 @@ are relative to the piece's previous facing, regardless of the board view.
 
 Play history and engine suggestions use the same `public/notation.js` module.
 The move history groups each player's moves, captures, and rotation on one row
-per turn. Turns without a piece action are omitted.
+per turn. Turns without a piece action are omitted. Multiplayer rooms show
+the history above chat, with about six turns visible before it scrolls.
 
 ## Multiplayer evaluation controls
 
