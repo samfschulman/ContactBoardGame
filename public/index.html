@@ -69,12 +69,12 @@
   #topBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #topBar .statusText{flex:1;text-align:center;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #topBar .barButtons{display:flex;gap:8px;flex-shrink:0}
-  #main{--chat-rail:248px;--review-rail:280px;--analysis-width:0px;--file-gutter-height:22px;--cell-size:min(56px,calc((100cqw - var(--chat-rail) - var(--review-rail) - 82px - var(--analysis-width))/9));display:grid;grid-template-columns:var(--chat-rail) max-content var(--review-rail);grid-template-rows:calc(13 * var(--cell-size) + 32px + var(--file-gutter-height)) auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
+  #main{--left-rail:248px;--right-rail:280px;--analysis-width:0px;--file-gutter-height:22px;--cell-size:min(56px,calc((100cqw - var(--left-rail) - var(--right-rail) - 82px - var(--analysis-width))/9));display:grid;grid-template-columns:var(--left-rail) max-content var(--right-rail);grid-template-rows:calc(13 * var(--cell-size) + 32px + var(--file-gutter-height)) auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
   #main:has(#analysisBar:not([hidden])){--analysis-width:36px}
-  #leftColumn{grid-column:1;grid-row:1;align-self:stretch;margin-bottom:var(--file-gutter-height);contain:size}
+  #leftColumn{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:12px;min-width:0}
   #boardArea{grid-column:2;grid-row:1}
   #controlsArea{grid-column:2;grid-row:2}
-  #rightPanel{grid-column:3;grid-row:1/3;display:grid;gap:14px;min-width:0}
+  #rightPanel{grid-column:3;grid-row:1;align-self:stretch;display:flex;flex-direction:column;gap:16px;min-width:0;margin-bottom:var(--file-gutter-height);contain:size}
 
   #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px}
   #roomLabel{font-size:12px;color:#aaa;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -152,8 +152,6 @@
   #chatInput:focus{outline:none;border-color:#1e88e5}
   #chatSend{padding:6px 12px;font-size:13px}
 
-  #leftColumn{display:flex;flex-direction:column;gap:12px;min-width:0}
-  #roomDetails{display:flex;flex-direction:column;gap:10px}
   #boardArea{display:flex;flex-direction:column}
   #controlsArea{display:flex;flex-direction:column;margin-left:calc(var(--analysis-width) + 22px)}
   #controls{display:flex;justify-content:space-between;margin-top:12px}
@@ -166,14 +164,16 @@
   @keyframes turnflash{0%{opacity:0;transform:translate(-50%,-12px)}12%{opacity:1;transform:translate(-50%,0)}75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-12px)}}
   .hidden{display:none!important}
   @media(max-width:940px){
-    #main{--cell-size:min(56px,calc((100cqw - 46px - var(--analysis-width))/9));width:min(100%,586px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto;row-gap:12px}
+    #main{--cell-size:min(56px,calc((100cqw - 46px - var(--analysis-width))/9));width:min(100%,586px);grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(6,auto);row-gap:12px}
     #leftColumn{display:contents}
-    #roomDetails,#boardArea,#controlsArea,#rightPanel,#chatPanel{grid-column:1;min-width:0}
-    #roomDetails{grid-row:1}
+    #leftPanel,#boardArea,#controlsArea,#panelActions,#roomEvaluation,#rightPanel{grid-column:1;min-width:0}
+    #leftPanel{grid-row:1}
     #boardArea{grid-row:2;align-items:center}
     #controlsArea{grid-row:3;margin-left:0}
-    #rightPanel{grid-row:4}
-    #chatPanel{grid-row:5;height:340px}
+    #panelActions{grid-row:4}
+    #roomEvaluation{grid-row:5}
+    #rightPanel{grid-row:6;margin-bottom:0;contain:none}
+    #chatPanel{flex:none;height:340px}
   }
 </style>
 </head>
@@ -209,32 +209,27 @@
   </div>
   <div id="main">
     <div id="leftColumn">
-      <div id="roomDetails">
-        <div id="leftPanel">
-          <div id="roomLabel">Room: <b id="headerRoomName"></b></div>
-          <div id="turnChip">—</div>
-          <div id="playerList"></div>
-          <div id="spectatorSection" class="hidden">
-            <div id="spectatorHeader" class="blab"></div>
-            <div id="spectatorList"></div>
-          </div>
-          <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
-          <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
-          <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
+      <div id="leftPanel">
+        <div id="roomLabel">Room: <b id="headerRoomName"></b></div>
+        <div id="turnChip">—</div>
+        <div id="playerList"></div>
+        <div id="spectatorSection" class="hidden">
+          <div id="spectatorHeader" class="blab"></div>
+          <div id="spectatorList"></div>
         </div>
-        <div id="panelActions">
-          <button id="concede" disabled style="background:#e53935">Concede</button>
-          <button id="offerDraw" disabled>Offer Draw</button>
-        </div>
+        <div class="brow"><span class="blab">Moves</span><span class="dots" id="dot-moves"></span></div>
+        <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
+        <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
       </div>
-      <section id="chatPanel" aria-labelledby="chatHeader">
-        <h2 id="chatHeader">Chat</h2>
-        <div id="chatMessages" tabindex="0"></div>
-        <div id="chatInputWrap">
-          <input id="chatInput" type="text" placeholder="Type a message…" maxlength="500">
-          <button id="chatSend">Send</button>
-        </div>
-      </section>
+      <div id="roomEvaluation">
+        <section id="analysisPanel" aria-label="Position analysis" hidden></section>
+        <p id="analysisNotice" class="analysis-permission-note" hidden></p>
+        <p id="analysisTimingNote" class="analysis-permission-note" hidden>Evaluation uses the last completed turn and updates after End Turn.</p>
+      </div>
+      <div id="panelActions">
+        <button id="concede" disabled style="background:#e53935">Concede</button>
+        <button id="offerDraw" disabled>Offer Draw</button>
+      </div>
     </div>
     <div id="boardArea">
       <div id="boardFrame">
@@ -250,16 +245,19 @@
         <button id="endTurn" disabled>End Turn</button>
       </div>
     </div>
-    <aside id="rightPanel" aria-label="Room review">
+    <aside id="rightPanel" aria-label="Move history and chat">
       <section id="roomHistoryPanel" aria-labelledby="roomMoveHistoryTitle">
         <h2 id="roomMoveHistoryTitle">Move history</h2>
         <ol id="roomMoveHistory" aria-labelledby="roomMoveHistoryTitle" tabindex="0"></ol>
       </section>
-      <div id="roomEvaluation">
-        <section id="analysisPanel" aria-label="Position analysis" hidden></section>
-        <p id="analysisNotice" class="analysis-permission-note" hidden></p>
-        <p id="analysisTimingNote" class="analysis-permission-note" hidden>Evaluation uses the last completed turn and updates after End Turn.</p>
-      </div>
+      <section id="chatPanel" aria-labelledby="chatHeader">
+        <h2 id="chatHeader">Chat</h2>
+        <div id="chatMessages" tabindex="0"></div>
+        <div id="chatInputWrap">
+          <input id="chatInput" type="text" placeholder="Type a message…" maxlength="500">
+          <button id="chatSend">Send</button>
+        </div>
+      </section>
     </aside>
   </div>
 </div><!-- /game -->
