@@ -9,6 +9,7 @@ const Rules=require('../engine/rules');
 const Board=require('../public/analysis-board-state');
 const live=state=>state.pieces.filter(p=>!p.removed);
 const at=(state,r,c)=>live(state).find(p=>p.r===r && p.c===c);
+const whiteFront=Game.ROWS-2,whiteBack=Game.ROWS-1,lastFile=Game.COLS-1;
 function freeze(value){
   if(value && typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;
 }
@@ -33,8 +34,10 @@ test('alternative presets have exactly mirrored inventories and shield facings',
   for(const id of ['one-lancer','three-lancers','wide-three-lancers']){
     const state=Board.preset(id),white=live(state).filter(p=>p.owner===1),black=live(state).filter(p=>p.owner===0);
     assert.equal(white.length,12);assert.equal(black.length,12);
+    assert.ok(white.every(p=>p.r===whiteFront || p.r===whiteBack));
+    assert.ok(black.every(p=>p.r===0 || p.r===1));
     for(const p of white){
-      const mirror=black.find(q=>q.r===10-p.r && q.c===8-p.c);
+      const mirror=black.find(q=>q.r===whiteBack-p.r && q.c===lastFile-p.c);
       assert.ok(mirror);assert.equal(mirror.type,p.type);assert.equal(mirror.facing,(p.facing+2)%4);
       assert.deepEqual(Game.shieldDirs(mirror).sort(),Game.shieldDirs(p).map(d=>(d+2)%4).sort());
     }
@@ -43,18 +46,18 @@ test('alternative presets have exactly mirrored inventories and shield facings',
   const state=Board.preset('one-lancer'),counts={};
   for(const p of live(state).filter(p=>p.owner===1)) counts[p.type]=(counts[p.type]||0)+1;
   assert.deepEqual(counts,{sprinter:5,blocker:2,lancer:1,kicker:3,crusher:1});
-  assert.equal(at(state,9,2).facing,0);assert.equal(at(state,9,6).facing,3);
+  assert.equal(at(state,whiteFront,2).facing,0);assert.equal(at(state,whiteFront,6).facing,3);
 });
 
 test('wide three lancers follows the sketched front and back rows',()=>{
   const state=Board.preset('wide-three-lancers');
-  assert.deepEqual(Array.from({length:9},(_,c)=>at(state,9,c)?.type||null),[
+  assert.deepEqual(Array.from({length:Game.COLS},(_,c)=>at(state,whiteFront,c)?.type||null),[
     'kicker','blocker','kicker',null,'lancer',null,'kicker','blocker','kicker'
   ]);
-  assert.deepEqual(Array.from({length:9},(_,c)=>at(state,10,c)?.type||null),[
+  assert.deepEqual(Array.from({length:Game.COLS},(_,c)=>at(state,whiteBack,c)?.type||null),[
     null,null,'lancer','sprinter','crusher','sprinter','lancer',null,null
   ]);
-  assert.equal(at(state,9,1).facing,0);assert.equal(at(state,9,7).facing,3);
+  assert.equal(at(state,whiteFront,1).facing,0);assert.equal(at(state,whiteFront,7).facing,3);
 });
 
 test('painting and moving replace destinations without ID collisions or resurrection',()=>{
@@ -64,13 +67,14 @@ test('painting and moving replace destinations without ID collisions or resurrec
   const second=Board.setPiece(first,{r:4,c:4,owner:1,type:'crusher'}),replacement=at(second,4,4);
   assert.notEqual(replacement.id,old.id);assert.equal(replacement.facing,0);
   assert.equal(second.pieces.find(p=>p.id===old.id).removed,true);
-  const third=Board.setPiece(second,{r:10,c:8,owner:0,type:'sprinter',facing:1}),destination=at(third,10,8);
-  const moved=Board.movePiece(third,replacement.id,10,8);
-  assert.equal(at(moved,10,8).id,replacement.id);assert.equal(at(moved,4,4),undefined);
+  const third=Board.setPiece(second,{r:whiteBack,c:lastFile,owner:0,type:'sprinter',facing:1});
+  const destination=at(third,whiteBack,lastFile);
+  const moved=Board.movePiece(third,replacement.id,whiteBack,lastFile);
+  assert.equal(at(moved,whiteBack,lastFile).id,replacement.id);assert.equal(at(moved,4,4),undefined);
   assert.equal(moved.pieces.find(p=>p.id===destination.id).removed,true);
   assert.equal(new Set(moved.pieces.map(p=>p.id)).size,moved.pieces.length);
   assert.throws(()=>Board.movePiece(moved,old.id,0,0),/not found/);
-  assert.equal(at(third,10,8).id,destination.id);
+  assert.equal(at(third,whiteBack,lastFile).id,destination.id);
 });
 
 test('all edit mutations clear stale outcomes and action context without changing the source',()=>{
@@ -131,7 +135,7 @@ test('malformed edits reject without changing their source',()=>{
     ()=>Board.setPiece(state,{r:0,c:0,owner:2,type:'kicker'}),
     ()=>Board.setPiece(state,{r:0,c:0,owner:0,type:'__proto__'}),
     ()=>Board.setPiece(state,{r:0,c:0,owner:0,type:'kicker',facing:4}),
-    ()=>Board.removePiece(state,11,0),()=>Board.movePiece(state,999,0,0),
+    ()=>Board.removePiece(state,Game.ROWS,0),()=>Board.movePiece(state,999,0,0),
     ()=>Board.movePiece(state,0,0.5,0),()=>Board.rotatePiece(state,0,-1),
     ()=>Board.preparePlay(state,{turn:2}),()=>Board.preparePlay(state,{opening:'true'}),
     ()=>Board.preset('unknown')

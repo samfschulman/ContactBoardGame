@@ -280,24 +280,49 @@ test('capture history survives entering Edit and adding a replacement uses a fre
   assert.deepEqual(lastEvaluation(f).position, c.getState().position);
 });
 
-test('flip maps displayed clicks and facings while preserving the canonical position', t => {
+test('the extended board renders and flips both corners and ranks without changing the position', t => {
   const f = fixture(t), c = f.controller;
+  const app = f.document.getElementById('analysis-board-app');
+  const grid = f.control('grid'), ranks = f.control('ranks'), files = f.control('files');
+  const lastRow = Game.ROWS - 1, lastFile = Game.COLS - 1;
   c.clearBoard();
   const piece = place(f, 0, 'crusher', 0, 0, 2);
+  const white = place(f, 1, 'kicker', lastRow, lastFile, 0);
   const before = c.getState().position;
+  assert.equal(grid.children.length, 117);
+  assert.equal(app.style['--board-rows'], String(Game.ROWS));
+  assert.equal(app.style['--board-cols'], String(Game.COLS));
+  assert.equal(ranks.children.length, Game.ROWS);
+  assert.equal(files.children.length, Game.COLS);
+  assert.equal(ranks.children[0].textContent, '13');
+  assert.equal(ranks.children.at(-1).textContent, '1');
+  assert.equal(files.children[0].textContent, 'a');
+  assert.equal(files.children.at(-1).textContent, 'i');
+  assert.match(grid.children[0].title, /^a13/);
+  assert.match(grid.children.at(-1).title, /^i1/);
+  assert.ok(grid.children.at(-1).classList.contains('is-home'));
+  assert.ok(!grid.children[(Game.ROWS - 3) * Game.COLS].classList.contains('is-home'));
+  for(const [r,col] of Game.OBJECTIVES) assert.ok(grid.children[r * Game.COLS + col].classList.contains('is-objective'));
   f.control('flip').click();
   assert.equal(c.getState().flipped, true);
   assert.deepEqual(c.getState().position, before);
   assert.equal(lastEvaluation(f).view.flipped, true);
+  assert.equal(ranks.children[0].textContent, '1');
+  assert.equal(files.children[0].textContent, 'i');
+  assert.match(grid.children[0].title, /^i1/);
+  assert.match(grid.children.at(-1).title, /^a13/);
   c.setTool('select');
-  f.control('grid').children[Game.ROWS * Game.COLS - 1].click();
+  grid.children[0].click();
+  assert.equal(c.getState().selectedId, white.id);
+  grid.children.at(-1).click();
   assert.equal(c.getState().selectedId, piece.id);
   assert.equal(f.control('facing').value, '0');
   f.control('facing').value = '1';
   f.control('facing').dispatch('change');
   f.control('rotate').click();
   assert.equal(Game.pieceAt(c.getState().position, 0, 0).facing, 3);
-  assert.equal(Game.pieceAt(c.getState().position, 10, 8), undefined);
+  assert.equal(Game.pieceAt(c.getState().position, lastRow, lastFile).facing, 0);
+  assert.equal(c.selectSquare(Game.ROWS, 0), false);
 });
 
 test('move history groups actions into read-only turn rows and omits passes', t => {
@@ -311,13 +336,13 @@ test('move history groups actions into read-only turn rows and omits passes', t 
   assert.deepEqual(rows(), []);
   c.play({t:'move', id:black.id, r:8, c:0});
   c.play({t:'rotate', id:black.id, dir:1});
-  assert.deepEqual(rows(), [['Black','Ka3 · Ka3>']]);
+  assert.deepEqual(rows(), [['Black','Ka5 · Ka5>']]);
   c.play({t:'endTurn'});
   c.play({t:'endTurn'});
   c.play({t:'move', id:black.id, r:7, c:0});
   c.play({t:'endTurn'});
   c.play({t:'move', id:white.id, r:7, c:8});
-  const line = [['Black','Ka3 · Ka3>'],['Black','Ka4'],['White','Ki4']];
+  const line = [['Black','Ka5 · Ka5>'],['Black','Ka6'],['White','Ki6']];
   assert.deepEqual(rows(), line);
   assert.deepEqual(history.querySelectorAll('button'), []);
   c.flip();

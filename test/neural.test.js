@@ -74,3 +74,16 @@ test('serialized weights agree in the browser and Node', () => {
   delete model.policy.weights[0];
   assert.throws(() => N.createPolicy(model), /Invalid Contact neural weights/);
 });
+
+test('the bundled weights score legal moves into the expanded home ranks', () => {
+  const state = G.freshState({pieces: [
+    {owner: 0, type: 'sprinter', r: 0, c: 0, facing: 2},
+    {owner: 1, type: 'kicker', r: 11, c: 8, facing: 0},
+  ]});
+  const white = R.applyAction(state, {t: 'endTurn'});
+  const move = R.actions(white).find(action => action.t === 'move' && action.r === 12 && action.c === 8);
+  assert.ok(move);
+  const model = require('../public/contact-model.json');
+  assert.ok(Number.isFinite(N.createPolicy(model)(white, move)));
+  assert.ok(Number.isFinite(N.createValue(model)(R.applyAction(white, move))));
+});

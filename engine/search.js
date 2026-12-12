@@ -1,7 +1,7 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules'), require('./evaluate'));
-  else root.ContactEngine = factory(root.ContactRules, root.ContactEvaluation);
-}(typeof globalThis !== 'undefined' ? globalThis : this, function (R, E) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('../game'), require('./rules'), require('./evaluate'));
+  else root.ContactEngine = factory(root.ContactGame, root.ContactRules, root.ContactEvaluation);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (G, R, E) {
   'use strict';
 
   const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -9,6 +9,7 @@
   const END_TURN = { t: 'endTurn' };
   const GENERATED = { validate: false };
   const MATE_THRESHOLD = E.WIN_SCORE - 64;
+  const CAPTURED_OFFSET = G.ROWS * G.COLS * 4;
   const isMate = score => Math.abs(score) >= MATE_THRESHOLD;
   const signFor = player => player === 0 ? 1 : -1;
   const remember = (cache, key, value, limit) => {
@@ -28,8 +29,8 @@
   function boardKey(state, keepCaptured = false) {
     let key = '';
     for (const p of state.pieces) {
-      const squareAndFacing = 1 + (p.r * 9 + p.c) * 4 + p.facing;
-      key += String.fromCharCode(p.removed ? (keepCaptured ? 512 + squareAndFacing : 0) : squareAndFacing);
+      const squareAndFacing = 1 + (p.r * G.COLS + p.c) * 4 + p.facing;
+      key += String.fromCharCode(p.removed ? (keepCaptured ? CAPTURED_OFFSET + squareAndFacing : 0) : squareAndFacing);
     }
     return key;
   }

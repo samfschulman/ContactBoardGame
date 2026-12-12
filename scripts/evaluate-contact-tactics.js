@@ -169,10 +169,14 @@ function main() {
     console.log('node scripts/evaluate-contact-tactics.js [--baseline path/to/frozen-checkout] [--weights weights.json] [--time-ms 350] [--report result.json]');
     return;
   }
-  const baselineFile = values.baseline ? path.resolve(values.baseline, 'engine/search.js') : path.resolve(__dirname, '../engine/search.js');
+  const baselineRoot = values.baseline ? path.resolve(values.baseline) : path.resolve(__dirname, '..');
   const timeMs = Number(values['time-ms']);
   if (!Number.isFinite(timeMs) || timeMs < 1) throw new Error('--time-ms must be positive.');
-  const baseline = require(baselineFile).analyze;
+  const baselineGame = require(path.join(baselineRoot, 'game.js'));
+  if (baselineGame.ROWS !== Game.ROWS || baselineGame.COLS !== Game.COLS) {
+    throw new Error('The baseline checkout must use the same board dimensions (' + Game.ROWS + ' rows by ' + Game.COLS + ' columns).');
+  }
+  const baseline = require(path.join(baselineRoot, 'engine/search.js')).analyze;
   const learned = LearnedBot.create(JSON.parse(fs.readFileSync(values.weights, 'utf8'))).analyze;
   const options = {timeMs, maxDepth: 4, balancedReplies: true};
   const cases = fixtures().map(({name, kind, state}, index) => {

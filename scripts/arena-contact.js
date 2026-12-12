@@ -128,8 +128,12 @@ function main() {
     if (values[flag] !== undefined) config[property] = numeric(flag, values[flag], 0, flag === 'policy-limit');
   }
   if (values['no-proofs']) config.proofs = false;
-  const baselineFile = values.baseline ? path.resolve(values.baseline, 'engine/search.js') : path.resolve(__dirname, '../engine/search.js');
-  const baseline = require(baselineFile).analyze;
+  const baselineRoot = values.baseline ? path.resolve(values.baseline) : path.resolve(__dirname, '..');
+  const baselineGame = require(path.join(baselineRoot, 'game.js'));
+  if (baselineGame.ROWS !== Game.ROWS || baselineGame.COLS !== Game.COLS) {
+    throw new Error('The baseline checkout must use the same board dimensions (' + Game.ROWS + ' rows by ' + Game.COLS + ' columns).');
+  }
+  const baseline = require(path.join(baselineRoot, 'engine/search.js')).analyze;
   const learned = LearnedBot.create(JSON.parse(fs.readFileSync(values.weights, 'utf8')), config).analyze;
   const engines = { baseline, learned };
   const measurements = { baseline: stats(), learned: stats() };

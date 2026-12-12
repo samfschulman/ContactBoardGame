@@ -225,7 +225,7 @@ test('flipping the view changes bar orientation without relabeling notation or r
   f.panel.setPosition(state, {flipped:false});
   await flush();
   f.workers[0].reply('result', {score:40, completedDepth:2, pv});
-  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb8 · Kb8<');
+  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Kb10<');
   assert.equal(f.bar.getAttribute('aria-valuenow'), '4');
   assert.ok(+f.black.style.flexGrow > +f.white.style.flexGrow);
   const share = f.black.style.flexGrow;
@@ -233,7 +233,7 @@ test('flipping the view changes bar orientation without relabeling notation or r
   await flush();
   assert.equal(f.workers.length, 1);
   assert.equal(f.workers[0].terminated, false);
-  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb8 · Kb8<');
+  assert.equal(f.control('suggestion').textContent, 'Suggested: Kb10 · Kb10<');
   assert.equal(f.control('score').textContent, '+4.0');
   assert.equal(f.black.style.flexGrow, share);
   assert.equal(f.bar.dataset.flipped, 'true');
@@ -331,9 +331,9 @@ test('PV notation tracks an attack relocation, fresh movement, rotation, and lat
     {player:0,actions:[{t:'move',id:0,r:6,c:5},{t:'endTurn'}]}
   ];
   assert.deepEqual(Panel.formatLine(pv,state,false), [
-    {player:0,text:'Kxe7 · Ke5 · Ke5< · End turn'},
-    {player:1,text:'Ki8 · End turn'},
-    {player:0,text:'Kf5 · End turn'}
+    {player:0,text:'Kxe9 · Ke7 · Ke7< · End turn'},
+    {player:1,text:'Ki10 · End turn'},
+    {player:0,text:'Kf7 · End turn'}
   ]);
   assert.deepEqual(state,before);
 });
@@ -421,7 +421,7 @@ test('revoking access cancels the worker, erases evaluation data, and ignores la
   await flush();
   const worker=f.workers[0];
   worker.reply('result',{score:85,depth:2,pv:[{player:0,actions:[{t:'move',id:piece.id,r:3,c:1}]}]});
-  assert.ok(f.control('suggestion').textContent.includes('Kb8'));
+  assert.ok(f.control('suggestion').textContent.includes('Kb10'));
   assert.equal(f.control('line').children.length,1);
   f.panel.setAccess(false);
   assert.equal(worker.terminated,true);

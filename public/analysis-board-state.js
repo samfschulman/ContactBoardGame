@@ -6,6 +6,7 @@
   if(!Game || !Rules) throw new Error('ContactGame and ContactRules must be loaded before ContactAnalysisBoardState.');
   const owns=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
   const white=(type,r,c,facing=0)=>({owner:1,type,r,c,facing});
+  const whiteFront=Game.ROWS-2,whiteBack=Game.ROWS-1;
   function freeze(value){
     if(value && typeof value==='object' && !Object.isFrozen(value)){
       Object.values(value).forEach(freeze);Object.freeze(value);
@@ -19,19 +20,19 @@
       }))) });
   }
   const ONE_LANCER=mirrored([
-    white('sprinter',9,1),white('blocker',9,2),white('lancer',9,3),
-    white('sprinter',9,4),white('kicker',9,5),white('blocker',9,6,3),white('sprinter',9,7),
-    white('sprinter',10,2),white('kicker',10,3),white('crusher',10,4),
-    white('kicker',10,5),white('sprinter',10,6)
+    white('sprinter',whiteFront,1),white('blocker',whiteFront,2),white('lancer',whiteFront,3),
+    white('sprinter',whiteFront,4),white('kicker',whiteFront,5),white('blocker',whiteFront,6,3),white('sprinter',whiteFront,7),
+    white('sprinter',whiteBack,2),white('kicker',whiteBack,3),white('crusher',whiteBack,4),
+    white('kicker',whiteBack,5),white('sprinter',whiteBack,6)
   ]);
   // Exact new_setup.json, including White-first piece order and tackle facings.
-  const THREE_FRONT=[white('kicker',9,0),white('blocker',9,1),white('kicker',9,2),
-    white('lancer',9,4),white('kicker',9,6),white('blocker',9,7,3),white('kicker',9,8)];
+  const THREE_FRONT=[white('kicker',whiteFront,0),white('blocker',whiteFront,1),white('kicker',whiteFront,2),
+    white('lancer',whiteFront,4),white('kicker',whiteFront,6),white('blocker',whiteFront,7,3),white('kicker',whiteFront,8)];
   const THREE_LANCERS=mirrored(THREE_FRONT.concat([
-    white('sprinter',10,2),white('lancer',10,3),white('crusher',10,4),white('lancer',10,5),white('sprinter',10,6)
+    white('sprinter',whiteBack,2),white('lancer',whiteBack,3),white('crusher',whiteBack,4),white('lancer',whiteBack,5),white('sprinter',whiteBack,6)
   ]));
   const WIDE_THREE_LANCERS=mirrored(THREE_FRONT.concat([
-    white('lancer',10,2),white('sprinter',10,3),white('crusher',10,4),white('sprinter',10,5),white('lancer',10,6)
+    white('lancer',whiteBack,2),white('sprinter',whiteBack,3),white('crusher',whiteBack,4),white('sprinter',whiteBack,5),white('lancer',whiteBack,6)
   ]));
   const PRESETS=freeze([
     {id:'original',label:'Original',description:'The game’s original starting formation.'},

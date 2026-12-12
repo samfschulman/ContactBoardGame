@@ -20,8 +20,8 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 // RoomManager, game rules and per-viewer analysis policy run unchanged in a VM.
 async function serverFixture(setup) {
   const root=path.resolve(__dirname,'..'),setupPath=path.join(root,'__server_test_setup__.json'),scheduledTimeouts=[];
-  const staticMounts=new Map();
-  const app={use(route,middleware){if(!middleware){middleware=route;route='/';}if(middleware.staticRoot)staticMounts.set(route,middleware.staticRoot);},get(){}};
+  const staticMounts=new Map(),routes=new Map();
+  const app={use(route,middleware){if(!middleware){middleware=route;route='/';}if(middleware.staticRoot)staticMounts.set(route,middleware.staticRoot);},get(route,handler){routes.set(route,handler);}};
   const express=()=>app;express.static=directory=>Object.assign(()=>{},{staticRoot:directory});
   const httpServer=new EventEmitter();
   httpServer.listen=(port,callback)=>{httpServer.listeningPort=port;if(callback)callback();};
@@ -69,7 +69,7 @@ async function serverFixture(setup) {
     const room=rooms.get(owner._conn.roomCode);assert.ok(room);return room;
   }
   function join(ws,room,asPlayer){ws.receive({t:'joinRoom',code:room.code,asPlayer});return ws;}
-  return{rooms,wss,connect,create,join,scheduledTimeouts,staticMounts};
+  return{rooms,wss,connect,create,join,scheduledTimeouts,staticMounts,routes};
 }
 
 function assertDenied(ws) {
@@ -92,6 +92,41 @@ test('the multiplayer app mounts the worker, trained model and neural engine ass
     assert.ok(fs.existsSync(path.join(engineRoot,file)));
   }
   assert.ok(require('../engine/neural').validate(model));
+});
+
+test('the upstream landing route serves the appropriate page and disables caching',async()=>{
+  const {routes}=await serverFixture();
+  for(const [user,expected] of [[null,'landing.html'],[{id:'player'},'index.html']]){
+    let filename;
+    const response={set(name,value){assert.equal(name,'Cache-Control');assert.equal(value,'no-store');},
+      sendFile(file){filename=path.basename(file);}};
+    routes.get('/')({session:{user}},response);
+    assert.equal(filename,expected);
+  }
+});
+
+for(const action of ['move','attack']) test('a winning '+action+' on the new home row is recorded and published',async()=>{
+  const last=Game.ROWS-1;
+  const h=await serverFixture({objectives:[[6,1],[last,4]],pieces:[
+    {owner:0,type:'blocker',r:0,c:0,facing:0},
+    {owner:1,type:'blocker',r:6,c:1,facing:0},
+    {owner:1,type:'kicker',r:last,c:3,facing:1},
+    ...(action==='attack'?[{owner:0,type:'blocker',r:last,c:4,facing:0}]:[]),
+  ]});
+  const black=h.connect('black'),room=h.create(black,true);
+  const white=h.join(h.connect('white'),room,true);
+  black.receive({t:'endTurn'});
+  const committed=clone(white.lastState().analysis.position);
+  white.receive({t:action,id:2,r:last,c:4});
+  assert.equal(room.state.over,true);
+  assert.equal(room.state.winner,1);
+  assert.equal(white.lastState().analysis.winner,1);
+  assert.deepEqual(white.lastState().analysis.position,committed);
+  let matches;
+  h.routes.get('/api/matches')({}, {json(rows){matches=clone(rows);}});
+  assert.equal(matches.length,1);
+  assert.equal(matches[0].winnerSeat,1);
+  assert.equal(matches[0].cause,'normal');
 });
 
 test('actual server defaults evaluation off for both players and permits registered spectators',async()=>{

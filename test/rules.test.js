@@ -118,8 +118,9 @@ test('an exact winning turn checks blocked paths and cannot reuse a spent mover'
 test('snapshot excludes network metadata and detaches pieces, objectives and turn context',()=>{
   const s=G.freshState();s.roomCode='SECRET';s.chatHistory=['hello'];
   const n=R.snapshot(s);assert.equal(n.roomCode,undefined);assert.equal(n.chatHistory,undefined);
+  const originalObjectiveRow=s.objectives[0][0];
   n.pieces[0].r=7;n.objectives[0][0]=1;n.budget.moves=0;n.firstTurn[0]=false;n.moved.push(3);
-  assert.equal(s.pieces[0].r,1);assert.equal(s.objectives[0][0],5);assert.equal(s.budget.moves,1);assert.equal(s.firstTurn[0],true);assert.deepEqual(s.moved,[]);
+  assert.equal(s.pieces[0].r,1);assert.equal(s.objectives[0][0],originalObjectiveRow);assert.equal(s.budget.moves,1);assert.equal(s.firstTurn[0],true);assert.deepEqual(s.moved,[]);
 });
 
 test('state key distinguishes side, remaining actions, moved IDs, first turn and objectives',()=>{

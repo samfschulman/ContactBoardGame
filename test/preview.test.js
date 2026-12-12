@@ -29,6 +29,8 @@ test('standalone preview serves its browser engine and setups without authentica
     assert.equal(await(await get('/analysis-board.html')).text(),html);
     const main=await(await get('/index.html')).text();
     assert.match(main,/class="lobbyActions"[^]*?id="createBtn"[^]*?id="analysisBoardBtn"[^]*?href="\/analysis-board.html"/);
+    const landing=await(await get('/landing.html')).text();
+    assert.match(landing,/href="\/analysis-board.html">Start Analysis Board/);
     const scripts=[...main.matchAll(/<script src="([^"]+)"/g)].map(match=>match[1]);
     assert.ok(scripts.indexOf('/notation.js')<scripts.indexOf('/analysis-panel.js'));
   });
@@ -73,7 +75,8 @@ test('standalone preview serves its browser engine and setups without authentica
     assert.equal(typeof context.ContactEvaluation.evaluate,'function');
     assert.equal(typeof context.ContactEngine.analyze,'function');
     for(const route of ['/notation.js','/analysis-board-state.js','/analysis-panel.js'])vm.runInContext(sources[route],context,{filename:route});
-    assert.equal(context.ContactNotation.coordinate(10,0),'a1');
+    assert.equal(context.ContactNotation.coordinate(Game.ROWS-1,0),'a1');
+    assert.equal(context.ContactNotation.coordinate(0,Game.COLS-1),'i13');
     assert.equal(context.ContactAnalysisBoardState.presets().length,5);
     assert.equal(typeof context.ContactAnalysisPanel.create,'function');
     const state=context.ContactGame.freshState();
@@ -127,7 +130,7 @@ test('standalone preview serves its browser engine and setups without authentica
         {owner:0,type:'crusher',r:2,c:2},
         {owner:0,type:'blocker',r:2,c:4},
         {owner:0,type:'kicker',r:6,c:6},
-        {owner:1,type:'blocker',r:10,c:0},
+        {owner:1,type:'blocker',r:Game.ROWS-1,c:0},
       ],
     });
     state.firstTurn=[false,false];state.budget=Game.budgetFor(false);

@@ -12,7 +12,7 @@ function fixture(pieces,objectives) {
 test('evaluation uses exported defaults and a kicker as one displayed material unit',()=>{
   assert.equal(Object.isFrozen(E.DEFAULT_WEIGHTS),true);
   assert.equal(Object.isFrozen(E.DEFAULT_PIECE_VALUES),true);
-  const state=fixture([p(0,'kicker',0,0),p(1,'kicker',10,8)],[[5,4]]);
+  const state=fixture([p(0,'kicker',0,0),p(1,'kicker',G.ROWS-1,G.COLS-1)],[G.OBJECTIVES[1]]);
   const implicit=E.evaluate(state);
   assert.equal(implicit.breakdown.black.material,10);
   assert.equal(implicit.score,0);

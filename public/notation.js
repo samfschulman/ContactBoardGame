@@ -4,10 +4,11 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(G,R){
   'use strict';
   const LETTERS=Object.freeze({sprinter:'S',kicker:'K',lancer:'L',crusher:'C',blocker:'B'});
+  const fileLetter=c=>String.fromCharCode(97+c);
   function coordinate(r,c){
     if(!G.inB(r,c)||!Number.isInteger(r)||!Number.isInteger(c))throw new Error('Square is outside the board.');
     // Canonical rows run from Black's home to White's home. Notation never flips.
-    return 'abcdefghi'[c]+(G.ROWS-r);
+    return fileLetter(c)+(G.ROWS-r);
   }
   function rotationArrow(from,to){
     const delta=(((to-from)%4)+4)%4;
@@ -29,7 +30,7 @@
     const others=state.pieces.filter(p=>!p.removed&&p.id!==piece.id&&p.owner===piece.owner&&p.type===piece.type&&candidates.has(p.id));
     let qualifier='';
     if(others.length){
-      const file='abcdefghi'[piece.c],rank=String(G.ROWS-piece.r);
+      const file=fileLetter(piece.c),rank=String(G.ROWS-piece.r);
       qualifier=others.every(p=>p.c!==piece.c)?file:others.every(p=>p.r!==piece.r)?rank:file+rank;
     }
     return letter+qualifier+(action.t==='attack'?'x':'')+coordinate(action.r,action.c);

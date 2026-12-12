@@ -6,9 +6,11 @@ material units. **Learned** is the default on the analysis board and in
 multiplayer when the viewer can use evaluation. Choose **Classic** in the
 analysis panel to compare a position using the original search.
 
-The bundled model trained on 986 self-play games. It ranks legal actions for
-search and adds a small outcome estimate when scoring the end of a searched
-line. A bounded rules search verifies all legal replies before displaying
+The bundled model trained on 986 self-play games on the original 11-row board.
+It ranks legal actions on the expanded 13-row board using the current
+coordinates, objectives, and action budgets. It contributes a small outcome
+estimate when scoring the end of a searched line. A bounded rules search
+verifies all legal replies before displaying
 **Forced win**. Longer selective lines appear as **Winning line**. If the
 worker cannot load the trained model, it shows **Classic fallback** and
 continues analysis.
@@ -69,8 +71,9 @@ the previous search.
 
 ### Notation and move history
 
-Coordinates follow White's perspective: `a1` is on White's home row, `i11` is
-the opposite corner, and coordinates stay fixed when the view flips. The piece
+Coordinates follow White's perspective. `a1` is on White's home row, `i13` is
+the opposite corner, and the standard objectives are `b7`, `e7`, and `h7`.
+Coordinates stay fixed when the view flips. The piece
 letters are `S` (Sprinter), `K` (Kicker), `L` (Lancer), `C` (Crusher) and `B`
 (Blocker, also called Tackle). Moves use the destination, such as `Ke4`.
 Captures add `x`, such as `Lxe5`. If several eligible pieces can reach the same
@@ -247,11 +250,9 @@ node scripts/evaluate-contact-tactics.js
 node scripts/arena-contact.js --pairs 5 --time-ms 500 --preset three-lancers
 ```
 
-Pass `--baseline` with a path to a frozen checkout to compare with an earlier
-revision. The bundled model won seven games and lost one in a paired
-three-lancer match against `212c8ed` at 500 ms per turn. Two games reached the
-turn cap. Results on the one-lancer formation varied. The learned engine solved
-ten composed tactical positions, and the frozen engine solved eight.
+Pass `--baseline` with a path to another checkout with the same board
+dimensions. The earlier comparison against `212c8ed` used the 11-row board.
+Run the commands above to compare Learned and Classic on the expanded board.
 
 To produce a new checkpoint for independent evaluation, run
 `node scripts/train-contact.js --resume public/contact-model.json --output candidate.json`.

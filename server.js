@@ -60,11 +60,20 @@ app.get('/auth/callback', callbackHandler);
 app.get('/auth/logout', logoutHandler);
 app.get('/auth/me',     meHandler);
 
+// ---------- Landing vs app: single gate, logged-out users always land here ----------
+app.get('/', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(req.session && req.session.user
+    ? path.join(__dirname, 'public', 'index.html')
+    : path.join(__dirname, 'public', 'landing.html'));
+});
+
 // ---------- Static files ----------
 app.get('/analysis/game.js', (req, res) => res.sendFile(path.join(__dirname, 'game.js')));
 app.use('/analysis', express.static(path.join(__dirname, 'engine')));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/healthz', (req, res) => res.send('ok'));
+app.get('/api/matches', (req, res) => res.json(matchLog));
 
 // ---------- Chess clock ----------
 function parseSettings(raw) {
@@ -126,6 +135,7 @@ setInterval(() => {
       room.state.winner = 1 - runner;
       room.state.over = true;
       pubRoom(room.code, { t: 'gameResult', winner: room.state.winner, byTime: true });
+      recordResult(room, 'time');
       pubRoomState(room.code);
     }
   }
@@ -246,6 +256,7 @@ function handleWsConnection(ws, req) {
             room.state.winner = oppSeat;
             room.state.over = true;
             pubRoom(code, { t: 'gameResult', winner: oppSeat, byConcede: true });
+            recordResult(room, 'concede');
           }
         }
         for (const conn of allConns()) {
@@ -270,6 +281,7 @@ function handleWsConnection(ws, req) {
           room.state.winner = oppSeat;
           room.state.over = true;
           pubRoom(code, { t: 'gameResult', winner: oppSeat, byConcede: true });
+          recordResult(room, 'concede');
         }
       }
       pubRoomState(code);
@@ -357,6 +369,7 @@ function handleWsConnection(ws, req) {
         state.over = true;
         room.drawOffer = null;
         pubRoom(c.roomCode, { t: 'gameResult', winner: null, draw: true });
+        recordResult(room, 'draw');
       } else {
         const byName = room.drawOffer.byName;
         room.drawOffer = null;
@@ -370,6 +383,7 @@ function handleWsConnection(ws, req) {
       state.winner = 1 - p;
       state.over = true;
       pubRoom(c.roomCode, { t: 'gameResult', winner: state.winner, byConcede: true });
+      recordResult(room, 'concede');
       pubRoomState(c.roomCode);
       return;
     }
@@ -400,6 +414,7 @@ function handleWsConnection(ws, req) {
         if (!G.moveOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal move.');
         room.hist.push(cloneState());
         room.state = Rules.applyAction(state, m, { validate:false });
+        recordResult(room);
         pubRoomState(c.roomCode);
         break;
       }
@@ -410,6 +425,7 @@ function handleWsConnection(ws, req) {
         if (!G.attackOptions(state, pc).some(([r, c2]) => r === m.r && c2 === m.c)) return note(c, 'Illegal attack.');
         room.hist.push(cloneState());
         room.state = Rules.applyAction(state, m, { validate:false });
+        recordResult(room);
         pubRoomState(c.roomCode);
         break;
       }
@@ -443,6 +459,24 @@ function handleWsConnection(ws, req) {
   });
 
   ws.on('close', () => cleanupConn(ws));
+}
+
+// ---------- Match results ----------
+const matchLog = [];   // finished-game records (in-memory; lost on restart)
+function recordResult(room, cause) {
+  const s = room.state;
+  if (!s || !s.over) return;
+  const winnerSeat = (s.winner === null || s.winner === undefined) ? null : s.winner;
+  const winnerName = winnerSeat === null ? null : (room.seats[winnerSeat] ? room.seats[winnerSeat].displayName : null);
+  matchLog.push({
+    roomName: room.name,
+    players: room.seats.filter(x => x.userId).map(x => x.displayName),
+    winnerSeat: winnerSeat,
+    winnerName: winnerName,
+    draw: !!s.draw,
+    cause: cause || 'normal',
+    at: Date.now(),
+  });
 }
 
 // ---------- Helpers ----------

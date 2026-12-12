@@ -15,6 +15,8 @@
     if(!G||!R||!B||!N)throw new Error('The board modules did not load.');
     const get=id=>{const node=doc.getElementById(id);if(!node)throw new Error('Missing board control '+id);return node;};
     const app=get('analysis-board-app');
+    app.style.setProperty('--board-rows',G.ROWS);
+    app.style.setProperty('--board-cols',G.COLS);
     const e={grid:get('board-grid'),ranks:get('board-ranks'),files:get('board-files'),status:get('board-status'),budget:get('board-budget'),notice:get('board-notice'),edit:get('board-mode-edit'),play:get('board-mode-play'),help:get('board-mode-help'),editor:get('board-editor'),turn:get('board-turn'),opening:get('board-opening'),facing:get('board-facing'),rotate:get('board-rotate'),remove:get('board-delete'),selection:get('board-selection'),preset:get('board-preset'),description:get('board-preset-description'),load:get('board-load'),clear:get('board-clear'),flip:get('board-flip'),select:get('board-select-tool'),erase:get('board-erase-tool'),palette:get('board-palette'),back:get('board-back'),forward:get('board-forward'),end:get('board-end-turn'),history:get('board-history')};
     const Panel=options.Panel||root.ContactAnalysisPanel;
     const panel=options.panel||(Panel&&Panel.create({root:get('board-analysis-panel'),bar:get('board-eval-bar'),alwaysEnabled:true}));
@@ -27,7 +29,7 @@
     const playerName=owner=>owner===0?'Black':'White';
     const pieceAt=(r,c)=>state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c);
     const selected=()=>state.pieces.find(p=>!p.removed&&p.id===selectedId)||null;
-    const fromView=(r,c)=>flipped?[10-r,8-c]:[r,c];
+    const fromView=(r,c)=>flipped?[G.ROWS-1-r,G.COLS-1-c]:[r,c];
     const displayedFacing=facing=>(facing+(flipped?2:0))%4;
     const canonicalFacing=facing=>(Number(facing)+(flipped?2:0))%4;
     const facingNames=['north','east','south','west'];
@@ -93,10 +95,10 @@
       const legal=canAct&&!rotating?R.actions(state).filter(a=>a.id===p.id):[];
       let selectedImage;
       e.grid.replaceChildren();e.grid.dataset.tool=typeof tool==='string'?tool:'place';e.grid.dataset.mode=mode;
-      for(let vr=0;vr<11;vr++)for(let vc=0;vc<9;vc++){
+      for(let vr=0;vr<G.ROWS;vr++)for(let vc=0;vc<G.COLS;vc++){
         const [r,c]=fromView(vr,vc),piece=pieceAt(r,c),button=doc.createElement('button');
         button.type='button';button.className='board-square';button.dataset.row=String(r);button.dataset.col=String(c);
-        if(r<2||r>8)button.classList.add('is-home');
+        if(r<2||r>=G.ROWS-2)button.classList.add('is-home');
         const goal=state.objectives.some(([a,b])=>a===r&&b===c);if(goal)button.classList.add('is-objective');
         if(piece&&piece.id===selectedId)button.classList.add('is-selected');
         const action=legal.find(a=>(a.t==='move'||a.t==='attack')&&a.r===r&&a.c===c);
@@ -119,8 +121,8 @@
         }
         button.addEventListener('click',()=>attempt(()=>selectSquare(r,c)));e.grid.appendChild(button);
       }
-      e.ranks.replaceChildren();for(let vr=0;vr<11;vr++){const node=doc.createElement('span');node.textContent=String(11-fromView(vr,0)[0]);e.ranks.appendChild(node);}
-      e.files.replaceChildren();for(let vc=0;vc<9;vc++){const node=doc.createElement('span');node.textContent='abcdefghi'[fromView(0,vc)[1]];e.files.appendChild(node);}
+      e.ranks.replaceChildren();for(let vr=0;vr<G.ROWS;vr++){const node=doc.createElement('span');node.textContent=String(G.ROWS-fromView(vr,0)[0]);e.ranks.appendChild(node);}
+      e.files.replaceChildren();for(let vc=0;vc<G.COLS;vc++){const node=doc.createElement('span');node.textContent=coord(0,fromView(0,vc)[1])[0];e.files.appendChild(node);}
       e.edit.setAttribute('aria-pressed',String(mode==='edit'));e.play.setAttribute('aria-pressed',String(mode==='play'));
       e.editor.hidden=mode!=='edit';e.turn.value=String(mode==='edit'?setup.turn:state.turn);e.turn.disabled=mode!=='edit';e.opening.checked=setup.opening;e.opening.disabled=mode!=='edit'||setup.turn!==0;
       e.help.textContent=mode==='edit'?'Place pieces or select one to move, rotate, or remove.':'Select a piece to move or capture. Click it again to rotate.';
@@ -141,7 +143,7 @@
     }
     function setTool(next){if(mode!=='edit')return false;if(typeof next==='object'){if((next.owner!==0&&next.owner!==1)||!G.TYPES[next.type])throw new Error('Choose a valid piece.');tool={owner:next.owner,type:next.type};placementFacing=next.owner===0?2:0;}else{if(next!=='select'&&next!=='erase')throw new Error('Unknown editing tool.');tool=next;}selectedId=null;message('');render();return true;}
     function selectSquare(r,c){
-      if(!Number.isInteger(r)||!Number.isInteger(c)||r<0||r>=11||c<0||c>=9)throw new Error('Choose a board square.');
+      if(!Number.isInteger(r)||!Number.isInteger(c)||!G.inB(r,c))throw new Error('Choose a board square.');
       const target=pieceAt(r,c),p=selected();
       if(mode==='edit'){
         if(tool==='erase'){selectedId=null;return editState(B.removePiece(state,r,c),target?pieceName(target)+' removed.':'');}

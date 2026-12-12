@@ -4,3 +4,5 @@ node_modules/
 *.log
 .DS_Store
 k8s.yaml
+# agent style reference, not repo content
+STYLEGUIDE.md
