@@ -3,8 +3,8 @@
 The analysis engine runs in a browser Web Worker. It searches sequences of
 complete player turns and displays a Black-positive advantage score in Kicker
 material units. **Learned** is the default on the analysis board and in
-multiplayer when the viewer can use evaluation. Choose **Classic** in the
-analysis panel to compare a position using the original search.
+multiplayer when the viewer can use evaluation. Choose **Classic** to use the
+same turn search with the handcrafted evaluation and move ordering.
 
 The bundled model trained on 986 self-play games on the original 11-row board.
 It ranks legal actions on the expanded 13-row board using the current
@@ -62,12 +62,11 @@ separate evaluation permissions.
 
 The thinking-time menu offers 0.5, 1, 3, 5, 10, 15 and 30 seconds, plus one minute.
 The engine deepens until the time budget expires or it reaches the 24-turn
-safety limit. Both browser panels show scores after paired full turns at depths
-2, 4, 6 and beyond, so both players get a regular turn at the end of each
-completed round. If the first full reply is still incomplete at the time
-limit, the panel leaves the score blank. A forced result can appear as soon as
-the rules search finishes its proof. Changing the analysis position cancels
-the previous search.
+safety limit. It needs at least two completed turns to score a new position
+with a full reply. When a played turn reaches the first position in the
+suggested continuation, the panel carries forward the score and reply
+already searched for that position while the engine looks deeper. An exact
+forced result can appear as soon as the rules search finishes its proof.
 
 ### Notation and move history
 
@@ -131,8 +130,10 @@ The server exposes the shared engine assets at `/analysis/`. The main browser
 page submits a new analysis when it receives a changed, authorized committed
 position. Chat, clocks, draw offers, player metadata and rotation-hover rendering
 do not launch duplicate searches.
-Starting a new search terminates the old Worker; request IDs provide an
-additional guard against stale updates after a move, undo or room change.
+A new position cancels an in-flight search. A worker that finishes can reuse
+generated turns, win checks and static evaluations on the same setup and
+engine. Request IDs guard against stale updates after a move, undo or room
+change.
 
 ## Rules and state contract
 

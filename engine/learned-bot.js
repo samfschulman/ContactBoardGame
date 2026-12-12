@@ -13,6 +13,7 @@
     const policy = model && Neural.createPolicy(model);
     const valueWeight = config.valueWeight ?? 3;
     const value = model && valueWeight && Neural.createValue(model);
+    const leafValue = value ? position => valueWeight * value(position) : null;
 
     function analyze(state, options = {}, onProgress) {
       options = options || {};
@@ -58,7 +59,7 @@
         timeMs: Math.max(1, deadline - now()),
         shouldStop,
         ...(policy ? { actionPolicy: policy, policyWeight: config.policyWeight ?? 1, policyLimit: config.policyLimit ?? 13 } : {}),
-        ...(value && !options.evaluator ? { leafValue: position => valueWeight * value(position) } : {}),
+        ...(leafValue && !options.evaluator ? { leafValue } : {}),
         ...(config.proofs === false ? {} : {
           findDefense(position, preferredTurn) {
             const defenseDeadline = Math.min(deadline, now() + Math.min(120, timeMs / 3));

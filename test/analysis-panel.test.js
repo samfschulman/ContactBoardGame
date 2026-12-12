@@ -36,6 +36,7 @@ class FakeElement {
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   getAttribute(name) { return this.attributes[name]; }
+  removeAttribute(name) { delete this.attributes[name]; }
   appendChild(child) { this.children.push(child); return child; }
   replaceChildren(...children) { this.children = children; }
   addEventListener(name, callback) { (this.listeners[name] ||= []).push(callback); }
@@ -50,7 +51,7 @@ function fixture(t, overrides = {}) {
       url, messages:[], terminated:false,
       postMessage(message) { this.messages.push(message); },
       terminate() { this.terminated = true; },
-      reply(type, result, requestId = this.messages[0].requestId) {
+      reply(type, result, requestId = this.messages.at(-1).requestId) {
         this.onmessage({data:{type, result, requestId}});
       }
     };
@@ -175,7 +176,7 @@ test('snapshot/key excludes clocks and chat, but includes remaining actions and 
   assert.deepEqual(state, before);
 });
 
-test('late results after a move or undo cannot overwrite the current position', async t => {
+test('a finished worker is reused while stale results stay isolated and active searches are canceled', async t => {
   const f = fixture(t), initial = Game.freshState();
   f.panel.setPosition(initial, {flipped:false});
   await flush();
@@ -184,24 +185,29 @@ test('late results after a move or undo cannot overwrite the current position', 
   first.reply('result', {score:40, completedDepth:2, pv:[]});
   assert.equal(f.control('score').textContent, '+4.0');
   const action = Rules.actions(initial).find(a => a.t === 'move');
-  const moved = Rules.applyAction(initial, action);
+  const moved = Rules.applyAction(Rules.applyAction(initial, action), {t:'endTurn'});
   f.panel.setPosition(moved, {flipped:false});
-  assert.equal(first.terminated, true);
+  assert.equal(first.terminated, false);
   first.reply('result', {score:900, pv:[]});
   assert.equal(f.control('score').textContent, '…');
+  assert.equal(f.bar.getAttribute('aria-valuenow'), '4');
+  assert.match(f.bar.getAttribute('aria-valuetext'), /^Previous position/);
+  assert.equal(f.control('suggestion').textContent, '');
   await flush();
-  const second = f.workers[1];
-  second.reply('result', {score:800, pv:[]}, firstId);
+  assert.equal(f.workers.length,1);
+  assert.equal(first.messages.length,2);
+  assert.equal(first.messages[1].options.prior,undefined);
+  first.reply('result', {score:800, pv:[]}, firstId);
   assert.equal(f.control('score').textContent, '…');
-  second.reply('result', {score:-30, completedDepth:2, pv:[]});
+  first.reply('progress', {score:-30, completedDepth:2, pv:[]});
   assert.equal(f.control('score').textContent, '-3.0');
   f.panel.setPosition(initial, {flipped:false});
-  assert.equal(second.terminated, true);
-  second.reply('result', {score:700, pv:[]});
+  assert.equal(first.terminated, true);
+  first.reply('result', {score:700, pv:[]});
   await flush();
-  assert.equal(f.workers.length, 3);
+  assert.equal(f.workers.length, 2);
   assert.equal(f.control('score').textContent, '…');
-  f.workers[2].reply('result', {score:10, completedDepth:2, pv:[]});
+  f.workers[1].reply('result', {score:10, completedDepth:2, pv:[]});
   assert.equal(f.control('score').textContent, '+1.0');
 });
 
@@ -345,6 +351,7 @@ test('worker errors retain the last searched score and old errors do not poison 
   const first=f.workers[0];
   first.reply('progress',{score:20,depth:2,pv:[]});
   first.onerror(new Error('worker failed'));
+  assert.equal(first.terminated,true);
   assert.equal(f.control('score').textContent,'+2.0');
   assert.equal(f.control('status').textContent,'Analysis unavailable');
   assert.equal(f.control('status').classList.contains('analysis-error'),true);
@@ -352,11 +359,16 @@ test('worker errors retain the last searched score and old errors do not poison 
   f.panel.setPosition(moved);
   await flush();
   first.onerror(new Error('late failure'));
-  assert.equal(f.control('status').textContent,'Analyzing…');
+  assert.equal(f.control('status').textContent,'Previous position · analyzing…');
   const second=f.workers[1];
   second.onmessage({data:{type:'error',requestId:second.messages[0].requestId,error:'Search failed safely'}});
   assert.equal(f.control('status').textContent,'Search failed safely');
+  assert.equal(second.terminated,true);
   second.reply('result',{score:-10,completedDepth:2,pv:[]});
+  assert.equal(f.control('status').classList.contains('analysis-error'),true);
+  f.panel.setPosition(Rules.applyAction(moved,{t:'endTurn'}));
+  await flush();
+  f.workers[2].reply('result',{score:-10,completedDepth:2,pv:[]});
   assert.equal(f.control('status').classList.contains('analysis-error'),false);
 });
 
@@ -367,6 +379,9 @@ test('a one-sided search leaves the bar pending unless the current player can wi
   const worker=f.workers[0];
   worker.reply('progress',{score:80,completedDepth:1,bestTurn:[{t:'endTurn'}]});
   assert.equal(f.control('score').textContent,'…');
+  assert.equal(f.bar.getAttribute('aria-valuenow'),undefined);
+  assert.equal(f.bar.getAttribute('aria-valuetext'),'Evaluation pending');
+  assert.equal(f.black.style.visibility,'hidden');
   assert.equal(f.control('suggestion').textContent,'');
   worker.reply('result',{score:0,completedDepth:0,bestTurn:[{t:'endTurn'}]});
   assert.equal(f.control('score').textContent,'—');
@@ -399,10 +414,86 @@ test('a partial turn holds the displayed score and suggestion without restarting
   worker.reply('result',{score:50,completedDepth:6,pv:[]});
   const next=Rules.applyAction(Rules.applyAction(state,move),{t:'endTurn'});
   f.panel.setPosition(next,{hold:false});
-  assert.equal(worker.terminated,true);
+  assert.equal(worker.terminated,false);
   assert.equal(f.control('score').textContent,'…');
   await flush();
-  assert.deepEqual(f.workers[1].messages[0].state,Panel.snapshot(next));
+  assert.deepEqual(worker.messages[1].state,Panel.snapshot(next));
+});
+
+test('a transposed suggested turn retains its value and supplies the verified reply at one less depth', async t => {
+  const f=fixture(t), start=Game.freshState(), end={t:'endTurn'};
+  const move=Rules.actions(start).find(action=>action.t==='move');
+  const rotate=Rules.actions(start).find(action=>action.t==='rotate');
+  const next=[rotate,move,end].reduce((state,action)=>Rules.applyAction(state,action),start);
+  const whiteMove=Rules.actions(next).find(action=>action.t==='move');
+  const pv=[{player:0,actions:[move,rotate,end]}, {player:1,actions:[whiteMove,end]}, {player:0,actions:[end]}, {player:1,actions:[end]}];
+  f.panel.setPosition(start);
+  await flush();
+  const worker=f.workers[0];
+  worker.reply('result',{score:-5,completedDepth:4,pv});
+  const blackShare=f.black.style.flexGrow;
+  f.panel.setPosition(next);
+  assert.equal(f.control('score').textContent,'-0.5');
+  assert.equal(f.black.style.flexGrow,blackShare);
+  assert.match(f.control('status').textContent,/From suggested line · 3 turns remaining/);
+  assert.equal(f.control('line').children[0].textContent.startsWith('White: '),true);
+  await flush();
+  assert.deepEqual(worker.messages[1].options.prior,{key:Rules.stateKey(next),score:-5,depth:3,pv:pv.slice(1)});
+  worker.reply('progress',{score:30,completedDepth:3,pv:pv.slice(1)});
+  assert.equal(f.control('score').textContent,'-0.5');
+  worker.reply('result',{score:30,completedDepth:2,pv:pv.slice(1)});
+  assert.equal(f.control('score').textContent,'-0.5');
+  assert.equal(f.control('status').textContent,'From suggested line · 3 turns remaining');
+
+  const afterReply=[whiteMove,end].reduce((state,action)=>Rules.applyAction(state,action),next);
+  f.panel.setPosition(afterReply);
+  assert.equal(f.control('score').textContent,'-0.5');
+  await flush();
+  assert.deepEqual(worker.messages[2].options.prior,{key:Rules.stateKey(afterReply),score:-5,depth:2,pv:pv.slice(2)});
+  worker.reply('progress',{score:12,completedDepth:3,pv:pv.slice(2)});
+  assert.equal(f.control('score').textContent,'-0.5');
+  worker.reply('result',{score:12,completedDepth:3,pv:pv.slice(2)});
+  assert.equal(f.control('score').textContent,'+1.2');
+  assert.equal(f.control('status').textContent,'3 turns searched');
+});
+
+test('an invalid reply is not carried and verified wins bypass inherited score and depth limits', async t => {
+  const invalid=fixture(t), valid=fixture(t);
+  const start=Game.freshState(), end={t:'endTurn'}, next=Rules.applyAction(start,end);
+  invalid.panel.setPosition(start);
+  valid.panel.setPosition(start);
+  await flush();
+  const first={player:0,actions:[end]};
+  invalid.workers[0].reply('result',{score:6,completedDepth:2,pv:[first,{player:1,actions:[end,end]}]});
+  valid.workers[0].reply('result',{score:6,completedDepth:2,pv:[first,{player:1,actions:[end]}]});
+  invalid.panel.setPosition(next);
+  valid.panel.setPosition(next);
+  assert.match(invalid.control('status').textContent,/^Previous position/);
+  assert.equal(invalid.control('suggestion').textContent,'');
+  assert.equal(valid.control('score').textContent,'+0.6');
+  await flush();
+  assert.equal(invalid.workers[0].messages[1].options.prior,undefined);
+  const worker=valid.workers[0];
+  assert.equal(worker.messages[1].options.prior.depth,1);
+  worker.reply('progress',{score:-99998,completedDepth:3,winningLine:1,winIn:2,forced:true,pv:[]});
+  assert.equal(valid.control('score').textContent,'White forced win in 2');
+  worker.reply('result',{score:20,completedDepth:4,pv:[]});
+  assert.equal(valid.control('score').textContent,'White forced win in 2');
+  assert.equal(valid.control('status').textContent,'Forced win verified');
+});
+
+test('the first search result waits while an unfinished turn is on the board', async t => {
+  const f=fixture(t), state=Game.freshState();
+  f.panel.setPosition(state);
+  await flush();
+  f.panel.setPosition(state,{hold:true});
+  f.workers[0].reply('result',{score:12,completedDepth:2,pv:[]});
+  assert.equal(f.control('score').textContent,'…');
+  assert.equal(f.bar.getAttribute('aria-valuetext'),'Evaluation pending');
+  assert.match(f.control('status').textContent,/updates after End Turn/);
+  f.panel.setPosition(state,{hold:false});
+  assert.equal(f.control('score').textContent,'+1.2');
+  assert.equal(f.control('status').textContent,'2 turns searched');
 });
 
 test('worker creation failure and clearing the position are handled without throwing', async t => {

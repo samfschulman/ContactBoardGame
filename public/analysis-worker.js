@@ -2,6 +2,7 @@
 'use strict';
 importScripts('/analysis/game.js', '/analysis/rules.js', '/analysis/evaluate.js', '/analysis/search.js');
 let learnedEngine;
+const caches = { learned:{}, classic:{} };
 
 async function loadLearnedEngine() {
   if (!learnedEngine) {
@@ -30,7 +31,13 @@ self.onmessage = async function (event) {
     const post = (type, result) => self.postMessage({
       type, requestId, result: engineFallback ? {...result, engineFallback:true} : result,
     });
-    const result = engine.analyze(state, {...message.options, balancedReplies:true}, update => post('progress', update));
+    const options = {...message.options, cache:learnedEngine && engine === learnedEngine ? caches.learned : caches.classic};
+    if (engineFallback) delete options.prior;
+    const result = engine.analyze(state, options, update => {
+      if (update.completedDepth >= 2 || update.forced || (update.winningLine === state.turn && update.winIn === 1)) {
+        post('progress', update);
+      }
+    });
     post('result', result);
   } catch (error) {
     self.postMessage({type:'error', requestId, error:error && error.message || 'Analysis failed.'});

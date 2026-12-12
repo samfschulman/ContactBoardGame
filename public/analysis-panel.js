@@ -1,8 +1,8 @@
 (function (root, factory) {
   'use strict';
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./notation'));
-  else root.ContactAnalysisPanel = factory(root.ContactNotation);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Notation) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./notation'), require('../engine/rules'));
+  else root.ContactAnalysisPanel = factory(root.ContactNotation, root.ContactRules);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Notation, Rules) {
   'use strict';
   const THINK_TIMES=Object.freeze([500,1000,3000,5000,10000,15000,30000,60000]);
 
@@ -13,11 +13,34 @@
       winner:s.winner, over:!!s.over, ...(s.draw?{draw:true}:{}), objectives:s.objectives.map(q=>q.slice())
     };
   }
-  function positionKey(s) { return JSON.stringify(snapshot(s)); }
+  const positionKey=Rules.stateKey;
+  const depthOf=result=>result.completedDepth??result.depth??0;
+  const hasWinningLine=result=>result.winningLine===0||result.winningLine===1;
   const coordinate=Notation.coordinate,formatLine=Notation.formatLine;
   function advantageText(score) {
     if (Math.abs(score)<4) return 'Roughly balanced';
     return (score>0?'Black':'White') + (Math.abs(score)>=60?' strongly favored':' favored');
+  }
+
+  function playTurn(state, turn) {
+    if (!turn || turn.player!==state.turn || !turn.actions?.length) return null;
+    let next=state;
+    try {
+      for(const action of turn.actions){
+        if(next.over || next.turn!==state.turn)return null;
+        next=Rules.applyAction(next,action);
+      }
+    }catch{return null;}
+    return next.over || next.turn!==state.turn ? next : null;
+  }
+
+  function continuation(state, nextKey, result) {
+    if(!state||!result||hasWinningLine(result)||result.engineFallback||depthOf(result)<2)return null;
+    const [first,...pv]=result.pv||[];
+    const next=playTurn(state,first);
+    if(!next||next.over||positionKey(next)!==nextKey||!playTurn(next,pv[0]))return null;
+    const depth=depthOf(result)-1;
+    return {score:result.score,depth,completedDepth:depth,pv,bestTurn:pv[0].actions,inherited:true};
   }
 
   function create(options) {
@@ -29,7 +52,7 @@
     const delay = options.debounceMs === undefined ? 100 : options.debounceMs;
     const alwaysEnabled=options.alwaysEnabled===true;
     let worker=null, timer=null, requestId=0, state=null, key=null, flipped=false, result=null;
-    let hold=false, pending=null, finished=false;
+    let hold=false, pending=null, finished=false, previous=null, workerActive=false;
     let allowed=options.allowed === undefined ? true : !!options.allowed;
     let enabled=true, timeMs=1000, engine='learned';
     try {
@@ -50,7 +73,7 @@
     host.querySelector('.analysis-toggle').hidden=alwaysEnabled;
     controls.enabled.checked=enabled;controls.time.value=String(timeMs);
     controls.engine.value=engine;
-    const blackFill=bar.querySelector('.eval-black'),whiteFill=bar.querySelector('.eval-white');
+    const blackFill=bar.querySelector('.eval-black'),whiteFill=bar.querySelector('.eval-white'),marker=bar.querySelector('.eval-marker');
     function visibility() {
       const hidden=!allowed || !enabled;
       host.hidden=!allowed;bar.hidden=hidden;
@@ -62,14 +85,20 @@
     function setBar(score, terminal, description = advantageText(score)) {
       let share=0.5 + 0.48*Math.tanh(score/80);
       if(terminal!==undefined&&terminal!==null)share=terminal===0?1:0;
+      blackFill.style.visibility='';whiteFill.style.visibility='';marker.style.visibility='';
       blackFill.style.flexGrow=String(share);whiteFill.style.flexGrow=String(1-share);
       bar.dataset.flipped=String(flipped);
       bar.setAttribute('aria-valuenow',String(Math.max(-20,Math.min(20,score/10))));
       bar.setAttribute('aria-valuetext',terminal!==undefined&&terminal!==null?(terminal===0?'Black':'White')+' wins':description);
     }
-    function stop() {
+    function setBarPending() {
+      blackFill.style.visibility='hidden';whiteFill.style.visibility='hidden';marker.style.visibility='hidden';
+      bar.removeAttribute('aria-valuenow');
+      bar.setAttribute('aria-valuetext','Evaluation pending');
+    }
+    function stop(release=false) {
       if(timer!==null){clearTimeout(timer);timer=null;}
-      if(worker){worker.terminate();worker=null;}
+      if(worker&&(release||workerActive)){worker.terminate();worker=null;workerActive=false;}
       requestId++;
     }
     function showLine() {
@@ -80,38 +109,55 @@
       controls.suggestion.textContent=lines.length?'Suggested: '+lines[0].text:'';
       for(const line of lines){const li=doc.createElement('li');li.textContent=(line.player===0?'Black: ':'White: ')+line.text;controls.line.appendChild(li);}
     }
-    function showStatus() {
-      const depth=result.completedDepth??result.depth;
-      const summary=result.forced===true?'Forced win verified':depth+' turn'+(depth===1?'':'s')+' searched';
-      controls.status.textContent=(result.engineFallback===true?'Classic fallback · ':'')+summary+
-        (hold?' · updates after End Turn':finished?'':' · thinking…');
+    function showStatus(fallback=false) {
+      let status;
+      if(result){
+        const depth=depthOf(result), turns=depth+' turn'+(depth===1?'':'s');
+        const summary=result.forced===true?'Forced win verified':result.inherited?'From suggested line · '+turns+' remaining':turns+' searched';
+        status=(result.engineFallback===true?'Classic fallback · ':'')+summary+(!hold&&!finished?' · thinking…':'');
+      }else{
+        status=(fallback?'Classic fallback · ':'')+(previous?'Previous position · ':'')+(finished?'Reply search incomplete':previous?'analyzing…':'Analyzing…');
+      }
+      controls.status.textContent=status+(hold?' · updates after End Turn':'');
+    }
+    function verifiedWin(update) {
+      return hasWinningLine(update)&&(update.forced===true||
+        (depthOf(update)===1&&update.winIn===1&&update.winningLine===state.turn));
+    }
+    function canUse(update, current) {
+      if(verifiedWin(update))return true;
+      if(depthOf(update)<2 || (current&&verifiedWin(current)))return false;
+      return !current||!!update.engineFallback!==!!current.engineFallback||depthOf(update)>=depthOf(current);
+    }
+    function showEvaluation(update, label='') {
+      const winningLine=hasWinningLine(update),winner=update.winningLine===0?'Black':'White';
+      const winText=winningLine ? winner+(update.forced===true?' forced win':' winning line')+(update.winIn ? ' in '+update.winIn : '') : '';
+      controls.score.textContent=winText || (update.score>0?'+':'')+(update.score/10).toFixed(1);
+      controls.score.title=label+(winningLine && update.winIn ? winText+(update.winIn===1?' turn':' turns') : advantageText(update.score));
+      setBar(update.score,null,controls.score.title);
     }
     function display(update, complete) {
-      if(!allowed||!enabled||!update || !Number.isFinite(update.score))return;
-      const depth=update.completedDepth??update.depth??0;
-      const winningLine=update.winningLine===0||update.winningLine===1;
-      const forced=winningLine&&update.forced===true;
-      const immediate=depth===1&&winningLine&&update.winIn===1&&update.winningLine===state.turn;
-      if(!immediate && !forced && (depth<2 || depth%2!==0)){
-        if(complete&&!result){
-          controls.score.textContent='—';
-          controls.status.textContent=(update.engineFallback===true?'Classic fallback · ':'')+'Reply search incomplete';
-          setBar(0,null,'Evaluation pending a full reply');
-        }
+      if(!allowed||!enabled||!update||!Number.isFinite(update.score))return;
+      if(result?.inherited&&!complete&&!verifiedWin(update))return;
+      if(hold){
+        if(!pending||canUse(update,pending.update))pending={update,complete};
+        else if(complete)pending.complete=true;
         return;
       }
-      if(hold&&result){pending={update,complete};return;}
-      result=update;finished=complete;
-      const winner=update.winningLine===0?'Black':'White';
-      const winText=winningLine ? winner+(forced?' forced win':' winning line')+(update.winIn ? ' in '+update.winIn : '') : '';
-      controls.score.textContent=winText || (update.score>0?'+':'')+(update.score/10).toFixed(1);
-      controls.score.title=winningLine && update.winIn ? winText+(update.winIn===1?' turn':' turns') : advantageText(update.score);
-      showStatus();
-      controls.status.classList.remove('analysis-error');
-      setBar(update.score,null,controls.score.title);showLine();
+      finished=finished||complete;
+      if(canUse(update,result)){
+        result=update;previous=null;
+        controls.status.classList.remove('analysis-error');
+        showEvaluation(result);showLine();
+      }else if(complete&&!result){
+        previous=null;
+        controls.score.textContent='—';controls.score.title='';setBarPending();
+      }
+      showStatus(update.engineFallback===true);
     }
-    function refresh() {
-      stop();result=null;pending=null;controls.line.replaceChildren();controls.suggestion.textContent='';
+    function refresh(inherited=null, previousResult=null, release=false) {
+      stop(release||!allowed||!enabled||!state||state.over);result=null;pending=null;previous=null;finished=false;
+      controls.line.replaceChildren();controls.suggestion.textContent='';
       controls.score.title='';controls.status.classList.remove('analysis-error');visibility();
       if(!allowed){controls.score.textContent='—';controls.status.textContent='Analysis unavailable';setBar(0,null);return;}
       if(!enabled){controls.score.textContent='—';controls.status.textContent='Analysis off';setBar(0,null);return;}
@@ -122,21 +168,36 @@
       if(state.over && (state.winner===0||state.winner===1)){
         controls.score.textContent=(state.winner===0?'Black':'White')+' wins';controls.status.textContent='Game over';setBar(state.winner===0?10000:-10000,state.winner);return;
       }
-      controls.score.textContent='…';controls.status.textContent='Analyzing…';setBar(0,null);
+      result=inherited;
+      previous=inherited?null:previousResult;
+      if(result){showEvaluation(result);showLine();}
+      else if(previous){showEvaluation(previous,'Previous position · ');controls.score.textContent='…';}
+      else{controls.score.textContent='…';setBarPending();}
+      showStatus();
       const id=requestId;
+      const prior=inherited ? {key,score:inherited.score,depth:inherited.depth,pv:inherited.pv} : null;
       timer=setTimeout(()=>{
         timer=null;
         if(id!==requestId||!state||!allowed||!enabled)return;
+        function failed(error){
+          if(id!==requestId||!allowed||!enabled)return;
+          if(worker){worker.terminate();worker=null;}
+          workerActive=false;
+          controls.status.textContent=error||'Analysis unavailable';controls.status.classList.add('analysis-error');
+        }
         try {
-          worker=makeWorker(workerUrl);
+          worker=worker||makeWorker(workerUrl);
+          workerActive=true;
+          const currentWorker=worker;
           worker.onmessage=event=>{
-            const msg=event.data;if(id!==requestId||!allowed||!enabled||!msg||msg.requestId!==id)return;
+            const msg=event.data;if(worker!==currentWorker||id!==requestId||!allowed||!enabled||!msg||msg.requestId!==id)return;
+            if(msg.type==='result')workerActive=false;
             if(msg.type==='progress'||msg.type==='result')display(msg.result,msg.type==='result');
-            else if(msg.type==='error'){controls.status.textContent=msg.error||'Analysis unavailable';controls.status.classList.add('analysis-error');}
+            else if(msg.type==='error')failed(msg.error);
           };
-          worker.onerror=()=>{if(id===requestId&&allowed&&enabled){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}};
-          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs},engine});
-        } catch(error){controls.status.textContent='Analysis unavailable';controls.status.classList.add('analysis-error');}
+          worker.onerror=()=>{if(worker===currentWorker)failed();};
+          worker.postMessage({type:'analyze',requestId:id,state:snapshot(state),options:{timeMs,...(prior?{prior}:{})},engine});
+        } catch{failed();}
       },delay);
     }
     controls.enabled.addEventListener('change',()=>{if(!allowed||alwaysEnabled){controls.enabled.checked=enabled;visibility();return;}enabled=controls.enabled.checked;try{if(storage)storage.setItem('contact.analysis.enabled',String(enabled));}catch{}refresh();});
@@ -150,7 +211,7 @@
       if(chosen===engine)return;
       engine=chosen;
       try{if(storage)storage.setItem('contact.analysis.engine',engine);}catch{}
-      refresh();
+      refresh(null,null,true);
     });
     function setAccess(next) {
       next=!!next;
@@ -163,20 +224,21 @@
       if(!allowed)return;
       const nextFlip=!!(view&&view.flipped),newKey=next?positionKey(next):null;
       const changed=newKey!==key, flipChanged=nextFlip!==flipped, wasHeld=hold;
+      const inherited=changed&&next ? continuation(state,newKey,result) : null;
       state=next;key=newKey;flipped=nextFlip;hold=!!(view&&view.hold);
       bar.dataset.flipped=String(flipped);
-      if(changed)refresh();
+      if(changed)refresh(inherited,result);
       else if(wasHeld&&!hold&&pending){
         const {update,complete}=pending;
         pending=null;
         display(update,complete);
-      }else if(result){
-        if(wasHeld!==hold)showStatus();
-        if(flipChanged)showLine();
+      }else{
+        if(wasHeld!==hold&&state&&!state.over)showStatus();
+        if(flipChanged&&result)showLine();
       }
     }
     refresh();
-    return {setPosition,setAccess,destroy(){stop();state=null;key=null;result=null;pending=null;},getState(){return{allowed,enabled,timeMs,requestId,key,result};}};
+    return {setPosition,setAccess,destroy(){stop(true);state=null;key=null;result=null;previous=null;pending=null;},getState(){return{allowed,enabled,timeMs,requestId,key,result};}};
   }
   return {create,snapshot,positionKey,coordinate,formatLine,advantageText,THINK_TIMES};
 });

@@ -47,6 +47,19 @@
     return key;
   }
 
+  function positionCaches(state, settings, profile, cache) {
+    const empty = () => ({ turns: new Map(), wins: new Map(), captures: new Map(), fast: new Map(), quiet: new Map() });
+    if (!cache) return empty();
+    // The compact node keys assume an unchanged roster and objective layout.
+    // A worker may reuse evaluated positions only within the same setup and
+    // scoring profile. Search bounds and root-only defense proofs stay local.
+    const signature = JSON.stringify([state.pieces.map(p => [p.id, p.owner, p.type]), state.objectives, settings]);
+    if (cache.signature !== signature || profile.some((part, i) => part !== cache.profile?.[i])) {
+      Object.assign(cache, { signature, profile, positions: empty() });
+    }
+    return cache.positions;
+  }
+
   function analyze(input, options = {}, onProgress) {
     options = options || {};
     const started = now();
@@ -56,7 +69,7 @@
     const balancedReplies = options.balancedReplies === true;
     const beamWidth = Math.max(1, Math.min(80, options.beamWidth || 8));
     const rootWidth = Math.max(1, Math.min(80, options.rootWidth || 8));
-    const innerWidth = Math.max(1, Math.min(80, options.innerWidth || Math.max(4, Math.ceil(rootWidth / 2))));
+    const innerWidth = Math.max(1, Math.min(80, options.innerWidth || rootWidth));
     const actionPolicy = typeof options.actionPolicy === 'function' ? options.actionPolicy : null;
     const policyWeight = options.policyWeight ?? 2;
     const policyLimit = options.policyLimit ?? 24;
@@ -67,8 +80,9 @@
     const boardOf = s => boardKey(s, customEvaluator);
     const quietOptions = { ...options.evaluationOptions, fast: false };
     const fastOptions = { ...quietOptions, fast: true };
-    const table = new Map(), turnCache = new Map(), winCache = new Map();
-    const fastScores = new Map(), quietScores = new Map();
+    const table = new Map(), rootDefenseCache = new Map();
+    const { turns: turnCache, wins: winCache, captures: captureCache, fast: fastScores, quiet: quietScores } =
+      positionCaches(state, [policyLimit, policyWeight, quietOptions], [evaluator, leafValue, actionPolicy], options.cache);
     let nodes = 0, work = 0, generated = 0, pruned = 0, cacheHits = 0, aborted = false;
 
     function check(force = false) {
@@ -110,21 +124,64 @@
     }
     if (state.over) return result();
 
+    // A completed search has already identified a concrete reply on the
+    // principal variation. Keep that reply in contention when a new turn
+    // starts. Revalidate the line and search it again against the new horizon.
+    const priorTurns = new Map();
+    const prior = options.prior;
+    if (Array.isArray(prior?.pv) && prior.key === R.stateKey(state)) {
+      let position = state;
+      for (const turn of prior.pv.slice(0, maxDepth)) {
+        if (position.over || turn?.player !== position.turn || !Array.isArray(turn.actions) ||
+          turn.actions.length < 1 || turn.actions.length > 5) break;
+        try {
+          let child = position;
+          for (const action of turn.actions) {
+            if (child.turn !== position.turn) throw new Error('PV crosses a turn boundary');
+            child = R.applyAction(child, action);
+          }
+          if (!child.over && child.turn === position.turn) break;
+          const board = boardOf(child);
+          const key = turnKey(position, boardOf(position));
+          if (!priorTurns.has(key)) priorTurns.set(key, { state: child, key: turnKey(child, board), actions: turn.actions });
+          position = child;
+        } catch {
+          break;
+        }
+      }
+    }
+
     function immediateWin(s, key) {
       if (winCache.has(key)) return winCache.get(key);
       check();
       return remember(winCache, key, R.findWinningTurn(s, check), 32000);
     }
 
+    function captureTurns(s, key) {
+      if (captureCache.has(key)) return captureCache.get(key);
+      const turns = R.captureSequences(s, check).map(actions => {
+        check();
+        const branch = actions.reduce((position, action) => R.applyAction(position, action, GENERATED), s);
+        const board = boardOf(branch);
+        const state = R.applyAction(branch, END_TURN, GENERATED);
+        return { state, board, key: turnKey(state, board), actions: [...actions, END_TURN],
+          preference: 0, score: staticScore(state, true, board) };
+      }).sort((a, b) => signFor(s.turn) * (b.score - a.score)).slice(0, 3);
+      return remember(captureCache, key, turns, 4500);
+    }
+
     function generateTurns(s, key, width, layerWidth, atRoot = false) {
+      const initialBoard = boardOf(s);
+      const passed = R.applyAction(s, END_TURN, GENERATED);
+      const underThreat = !!immediateWin(passed, turnKey(passed, initialBoard));
+      const cache = atRoot && underThreat ? rootDefenseCache : turnCache;
       const cacheKey = key + ':' + width + ':' + layerWidth;
-      if (turnCache.has(cacheKey)) {
+      if (cache.has(cacheKey)) {
         cacheHits++;
-        return turnCache.get(cacheKey);
+        return cache.get(cacheKey);
       }
       const sign = signFor(s.turn);
       const actionCount = s.budget.moves + +s.budget.rotate + +s.budget.attack;
-      const initialBoard = boardOf(s);
       const candidates = new Map();
 
       function finish(node) {
@@ -146,7 +203,7 @@
       }
 
       let beam = [{ state: s, board: initialBoard, actions: [], preference: 0, score: staticScore(s, true, initialBoard) }];
-      const underThreat = loses(finish(beam[0]));
+      finish(beam[0]).loses = underThreat;
       let needFallback = atRoot && underThreat && !completed.depth;
       const byScore = (a, b) => sign * (b.score - a.score) +
         policyWeight * (b.preference - a.preference) || a.actions.length - b.actions.length;
@@ -231,6 +288,20 @@
         check();
         if (!loses(candidate)) safe.push(candidate);
       }
+      // A quiet step or rotation can enable a capture even when its prefix
+      // scored too low to survive the action beam. Search one such complete
+      // turn alongside the normal shortlist.
+      if (width > 1 && s.budget.attack) {
+        for (const capture of captureTurns(s, key)) {
+          const candidate = candidates.get(capture.board) || capture;
+          if (safe.includes(candidate)) break;
+          if (loses(candidate)) continue;
+          candidates.set(capture.board, candidate);
+          safe.push(candidate);
+          safe.sort(byScore);
+          break;
+        }
+      }
       // An immediately losing turn cannot improve any safe line. Retain a
       // legal losing line when every generated option allows the reply.
       if (!safe.length && atRoot && typeof options.findDefense === 'function') {
@@ -244,8 +315,8 @@
         }
       }
       const selected = safe.length ? safe : [ordered[0]];
-      pruned += ordered.length - selected.length;
-      return remember(turnCache, cacheKey, selected, 4500);
+      pruned += candidates.size - selected.length;
+      return remember(cache, cacheKey, selected, 4500);
     }
 
     function winLine(s, actions, ply) {
@@ -274,14 +345,7 @@
         candidates = generateTurns(s, key, innerWidth, beamWidth);
       } else {
         if (updateBounds() || !s.budget.attack) return best;
-        candidates = R.captureSequences(s, check).map(actions => {
-          let child = s;
-          for (const action of actions) child = R.applyAction(child, action, GENERATED);
-          const state = R.applyAction(child, END_TURN, GENERATED);
-          const board = boardOf(state);
-          return { state, key: turnKey(state, board), actions: [...actions, END_TURN],
-            score: staticScore(state, true, board) };
-        }).sort((a, b) => sign * (b.score - a.score)).slice(0, 3);
+        candidates = captureTurns(s, key);
       }
 
       for (const candidate of candidates) {
@@ -309,11 +373,12 @@
 
       const width = ply === 0 ? rootWidth : innerWidth;
       const layerWidth = ply === 0 ? rootBeam : beamWidth;
-      const tableKey = key + ':' + width + ':' + layerWidth;
+      const atRoot = ply === 0;
+      const tableKey = key + ':' + width + ':' + layerWidth + ':' + +atRoot;
       const entry = table.get(tableKey);
-      // An entry from the opposite horizon can still order the turns. Its
-      // value ends with the other player and cannot score a balanced round.
-      if (entry && entry.depth >= depth && (!balancedReplies || (entry.depth - depth) % 2 === 0)) {
+      // Reuse a bound at the same leaf horizon. A deeper entry can guide
+      // ordering, but its score answers a different depth-limited question.
+      if (entry && entry.depth === depth) {
         const score = isMate(entry.score) ? entry.score - Math.sign(entry.score) * ply : entry.score;
         if (entry.flag === 'exact' || (entry.flag === 'lower' && score >= beta) ||
           (entry.flag === 'upper' && score <= alpha)) {
@@ -322,14 +387,19 @@
         }
       }
 
-      let candidates = generateTurns(s, key, width, layerWidth, ply === 0);
-      if (ply === 0 && !completed.depth) {
+      let candidates = generateTurns(s, key, width, layerWidth, atRoot);
+      if (atRoot && !completed.depth) {
         const first = candidates[0];
         completed = { ...completed, bestTurn: first.actions, pv: [{ player: s.turn, actions: first.actions }] };
       }
-      if (entry?.firstKey) {
-        const preferred = candidates.find(c => c.key === entry.firstKey);
-        if (preferred && preferred !== candidates[0]) candidates = [preferred, ...candidates.filter(c => c !== preferred)];
+      const previous = priorTurns.get(key);
+      if (previous && !candidates.some(candidate => candidate.key === previous.key) &&
+        !immediateWin(previous.state, previous.key)) {
+        candidates = [...candidates, previous];
+      }
+      const preferred = candidates.find(c => c.key === (entry?.firstKey ?? previous?.key));
+      if (preferred && preferred !== candidates[0]) {
+        candidates = [preferred, ...candidates.filter(c => c !== preferred)];
       }
 
       const alphaOriginal = alpha, betaOriginal = beta, sign = signFor(s.turn);

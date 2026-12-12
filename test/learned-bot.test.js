@@ -6,6 +6,7 @@ const Game = require('../game');
 const Rules = require('../engine/rules');
 const Classic = require('../engine/search');
 const Learned = require('../engine/learned-bot');
+const Notation = require('../public/notation');
 const model = require('../public/contact-model.json');
 
 function piece(owner, type, r, c, facing = 0) {
@@ -75,4 +76,29 @@ test('disabling the model and proofs preserves Classic scores and moves', () => 
   assert.equal(baselineOnly.score, classic.score);
   assert.deepEqual(baselineOnly.pv, classic.pv);
   assert.deepEqual(baselineOnly.bestTurn, classic.bestTurn);
+});
+
+test('playing the searched turn preserves the score at the same absolute horizon', () => {
+  let state = Game.freshState(require('../new_setup.json'));
+  for (const moves of [['Kgh11'], ['Kcb3', 'Sc4']]) {
+    for (const move of moves) {
+      const action = Rules.actions(state).find(choice => Notation.formatAction(state, choice) === move);
+      state = Rules.applyAction(state, action);
+    }
+    state = Rules.applyAction(state, {t: 'endTurn'});
+  }
+
+  const engine = Learned.create(model);
+  const cache = {};
+  const parent = engine.analyze(state, {timeMs: 15000, maxDepth: 4, cache});
+  assert.equal(parent.completedDepth, 4);
+  const reply = playTurn(state, parent.pv[0]);
+  const cold = engine.analyze(reply, {timeMs: 15000, maxDepth: 3});
+  const warm = engine.analyze(reply, {timeMs: 15000, maxDepth: 3, cache,
+    prior: {key: Rules.stateKey(reply), depth: 3, score: parent.score, pv: parent.pv.slice(1)}});
+  assert.equal(cold.completedDepth, 3);
+  assert.equal(warm.completedDepth, 3);
+  assert.equal(cold.score, parent.score);
+  assert.equal(warm.score, cold.score);
+  assert.ok(warm.generated < cold.generated);
 });
