@@ -23,7 +23,7 @@
     return (score>0?'Black':'White') + (Math.abs(score)>=60?' strongly favored':' favored');
   }
 
-  function playTurn(state, turn) {
+  function playTurn(state, turn, requireEnd = true) {
     if (!turn || turn.player!==state.turn || !turn.actions?.length) return null;
     let next=state;
     try {
@@ -32,7 +32,7 @@
         next=Rules.applyAction(next,action);
       }
     }catch{return null;}
-    return next.over || next.turn!==state.turn ? next : null;
+    return !requireEnd || next.over || next.turn!==state.turn ? next : null;
   }
 
   function continuation(state, nextKey, result) {
@@ -105,8 +105,17 @@
       controls.line.replaceChildren();
       if(!allowed||!enabled||!state){controls.suggestion.textContent='';return;}
       const pv=result && result.pv && result.pv.length ? result.pv : result && result.bestTurn && result.bestTurn.length ? [{player:state.turn,actions:result.bestTurn}] : [];
-      const lines=state?formatLine(pv,state,flipped):[];
-      controls.suggestion.textContent=pv.length?'Suggested: '+Notation.formatTurn(state,pv[0].actions,{labelSpecialActions:true}):'';
+      // Check the committed position's action budget before showing a plan.
+      const legalPv=[];
+      let position=state;
+      for(const turn of pv){
+        const next=playTurn(position,turn,false);
+        if(!next)break;
+        legalPv.push(turn);
+        position=next;
+      }
+      const lines=formatLine(legalPv,state,flipped);
+      controls.suggestion.textContent=legalPv.length?'Suggested: '+Notation.formatTurn(state,legalPv[0].actions,{labelSpecialActions:true}):'';
       for(const line of lines){const li=doc.createElement('li');li.textContent=(line.player===0?'Black: ':'White: ')+line.text;controls.line.appendChild(li);}
     }
     function showStatus() {

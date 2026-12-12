@@ -87,6 +87,14 @@ function validateSetup(s) {
 const inB = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
 const shieldDirs = p => TYPES[p.type].shields.map(s => (s + p.facing) % 4);
 
+function rotationChangesShields(piece, dir) {
+  if (!Number.isInteger(dir)) return false;
+  const facing = ((dir % 4) + 4) % 4;
+  const shift = (facing - piece.facing + 4) % 4;
+  const shields = TYPES[piece.type].shields;
+  return shields.some(shield => !shields.includes((shield + shift) % 4));
+}
+
 function occupied(s) {
   const set = new Set();
   for (const p of s.pieces) {
@@ -195,7 +203,7 @@ function endTurn(s) {
 
 return {
   ROWS, COLS, OBJECTIVES, DR, DC, TYPES,
-  inB, shieldDirs, occupied, pieceAt,
+  inB, shieldDirs, rotationChangesShields, occupied, pieceAt,
   movementBoard, moveOptions, attackOptions, checkWin,
   budgetFor, freshState, endTurn,
   DEFAULT_SETUP, validateSetup,

@@ -17,14 +17,15 @@
     const app=get('analysis-board-app');
     app.style.setProperty('--board-rows',G.ROWS);
     app.style.setProperty('--board-cols',G.COLS);
-    const e={grid:get('board-grid'),ranks:get('board-ranks'),files:get('board-files'),status:get('board-status'),budget:get('board-budget'),notice:get('board-notice'),edit:get('board-mode-edit'),play:get('board-mode-play'),help:get('board-mode-help'),editor:get('board-editor'),turn:get('board-turn'),opening:get('board-opening'),preset:get('board-preset'),description:get('board-preset-description'),load:get('board-load'),clear:get('board-clear'),flip:get('board-flip'),select:get('board-select-tool'),erase:get('board-erase-tool'),palette:get('board-palette'),back:get('board-back'),forward:get('board-forward'),end:get('board-end-turn'),history:get('board-history')};
+    const e={grid:get('board-grid'),ranks:get('board-ranks'),files:get('board-files'),status:get('board-status'),budget:get('board-budget'),notice:get('board-notice'),edit:get('board-mode-edit'),play:get('board-mode-play'),help:get('board-mode-help'),editor:get('board-editor'),turn:get('board-turn'),preset:get('board-preset'),description:get('board-preset-description'),load:get('board-load'),clear:get('board-clear'),flip:get('board-flip'),select:get('board-select-tool'),erase:get('board-erase-tool'),palette:get('board-palette'),back:get('board-back'),forward:get('board-forward'),end:get('board-end-turn'),history:get('board-history')};
     const Panel=options.Panel||root.ContactAnalysisPanel;
     const panel=options.panel||(Panel&&Panel.create({root:get('board-analysis-panel'),bar:get('board-eval-bar'),alwaysEnabled:true}));
     if(!panel)throw new Error('The analysis panel did not load.');
     const presets=B.presets(),initialPreset=options.initialPreset||'three-lancers';
     let state=options.initialState?R.snapshot(options.initialState):B.preset(presets.some(p=>p.id===initialPreset)?initialPreset:presets[0].id);
     let mode='edit',tool='select',selectedId=null,flipped=false,history=[],historyIndex=0,notice='',noticeError=false;
-    let setup={turn:state.turn,opening:!!state.firstTurn[0]};
+    const editorSetup=turn=>({turn,opening:turn===0});
+    let setup=editorSetup(state.turn);
     const pieceName=p=>G.TYPES[p.type].name;
     const playerName=owner=>owner===0?'Black':'White';
     const pieceAt=(r,c)=>state.pieces.find(p=>!p.removed&&p.r===r&&p.c===c);
@@ -209,14 +210,15 @@
         const action=legal.find(a=>(a.t==='move'||a.t==='attack')&&a.r===r&&a.c===c);
         if(action)button.classList.add(action.t==='move'?'is-move':'is-attack');
         const dir=rotating?adjacentDirection(p,r,c):-1;
-        if(dir>=0){
+        const changesFacing=dir>=0&&G.rotationChangesShields(p,dir);
+        if(changesFacing){
           button.classList.add('is-rotate-target');
           const preview=()=>{if(selectedImage)selectedImage.style.transform=facingTransform(dir);};
           const restore=()=>{if(selectedImage)selectedImage.style.transform=facingTransform(p.facing);};
           button.addEventListener('mouseenter',preview);button.addEventListener('mouseleave',restore);
           button.addEventListener('focus',preview);button.addEventListener('blur',restore);
         }
-        const description=dir>=0?coord(r,c)+' · rotate '+pieceName(p)+' '+facingNames[displayedFacing(dir)]:
+        const description=changesFacing?coord(r,c)+' · rotate '+pieceName(p)+' '+facingNames[displayedFacing(dir)]:
           coord(r,c)+(goal?' objective':'')+(piece?' · '+playerName(piece.owner)+' '+pieceName(piece):' · empty');
         button.title=description;button.setAttribute('aria-label',description);button.setAttribute('aria-pressed',String(!!piece&&piece.id===selectedId));
         if(piece){
@@ -233,7 +235,7 @@
       e.ranks.replaceChildren();for(let vr=0;vr<G.ROWS;vr++){const node=doc.createElement('span');node.textContent=String(G.ROWS-fromView(vr,0)[0]);e.ranks.appendChild(node);}
       e.files.replaceChildren();for(let vc=0;vc<G.COLS;vc++){const node=doc.createElement('span');node.textContent=coord(0,fromView(0,vc)[1])[0];e.files.appendChild(node);}
       e.edit.setAttribute('aria-pressed',String(mode==='edit'));e.play.setAttribute('aria-pressed',String(mode==='play'));
-      e.editor.hidden=mode!=='edit';e.turn.value=String(mode==='edit'?setup.turn:state.turn);e.turn.disabled=mode!=='edit';e.opening.checked=setup.opening;e.opening.disabled=mode!=='edit'||setup.turn!==0;
+      e.editor.hidden=mode!=='edit';e.turn.value=String(mode==='edit'?setup.turn:state.turn);e.turn.disabled=mode!=='edit';
       e.help.textContent=mode==='edit'?'Drag pieces onto, around, or off the board. Select a piece twice, then choose an adjacent square to rotate.':'Select a piece to move or capture. Click it again to rotate.';
       e.status.textContent=mode==='edit'?'Edit position':state.over?(state.draw?'Draw':playerName(state.winner)+' wins'):playerName(state.turn)+' to play';
       e.budget.textContent=mode==='edit'?playerName(setup.turn)+' to move · '+state.pieces.filter(p=>!p.removed).length+' pieces':state.over?'Return to Edit or step back to explore.':'Moves '+state.budget.moves+' · Rotation '+(state.budget.rotate?'ready':'used')+' · Attack '+(state.budget.attack?'ready':'used');
@@ -275,7 +277,7 @@
         if(typeof tool==='object')return placeEditedPiece(tool,r,c);
         if(rotatingPosition===state&&p){
           const dir=adjacentDirection(p,r,c);
-          return dir>=0?rotateSelected(dir):cancelRotation();
+          return dir>=0&&G.rotationChangesShields(p,dir)?rotateSelected(dir):cancelRotation();
         }
         if(target&&target.id===selectedId){
           rotatingPosition=state;message('');render();return true;
@@ -287,7 +289,7 @@
       if(state.over)return false;
       if(rotatingPosition===state&&p){
         const dir=adjacentDirection(p,r,c);
-        return dir>=0?play({t:'rotate',id:p.id,dir}):cancelRotation();
+        return dir>=0&&G.rotationChangesShields(p,dir)?play({t:'rotate',id:p.id,dir}):cancelRotation();
       }
       if(target&&target.id===selectedId&&state.budget.rotate){
         rotatingPosition=state;message('');render();return true;
@@ -298,10 +300,10 @@
     function cancelRotation(){
       rotatingPosition=null;message('');render();return true;
     }
-    function setSetupOptions(turn,opening){
+    function setSetupOptions(turn){
       if(mode!=='edit')return false;
       if(turn!==0&&turn!==1)throw new Error('Choose Black or White.');
-      setup={turn,opening:!!opening};
+      setup=editorSetup(turn);
       state=B.preparePlay(state,setup);
       message('');render();return true;
     }
@@ -317,8 +319,7 @@
     }
     function editCurrent(){
       if(mode==='edit')return true;
-      const opening=historyIndex===0?setup.opening:!!state.firstTurn[0];
-      setup={turn:state.turn,opening};
+      setup=editorSetup(state.turn);
       mode='edit';tool='select';selectedId=null;history=[];historyIndex=0;
       message('Edit the current position. Play will start a new line.');render();return true;
     }
@@ -333,15 +334,21 @@
       state=next;selectedId=null;message('');render();return true;
     }
     function jumpTo(index){if(mode!=='play'||!Number.isInteger(index)||index<0||index>=history.length)return false;historyIndex=index;state=R.snapshot(history[index].state);selectedId=null;message('');render();return true;}
-    function rotateSelected(dir){if(mode!=='edit')return false;const p=selected();if(!p)return false;if(!Number.isInteger(dir)||dir<0||dir>3)throw new Error('Choose a cardinal facing.');return editState(B.rotatePiece(state,p.id,dir),pieceName(p)+' facing updated.');}
+    function rotateSelected(dir){
+      if(mode!=='edit')return false;
+      const p=selected();if(!p)return false;
+      if(!Number.isInteger(dir)||dir<0||dir>3)throw new Error('Choose a cardinal facing.');
+      if(!G.rotationChangesShields(p,dir))return cancelRotation();
+      return editState(B.rotatePiece(state,p.id,dir),pieceName(p)+' facing updated.');
+    }
     function deleteSelected(){const p=selected();return mode==='edit'&&p?removeEditedPiece(p):false;}
-    function loadPreset(id){state=B.preset(id);mode='edit';tool='select';selectedId=null;history=[];historyIndex=0;setup={turn:state.turn,opening:!!state.firstTurn[0]};e.preset.value=id;updateDescription();message('Preset loaded.');render();return true;}
+    function loadPreset(id){state=B.preset(id);mode='edit';tool='select';selectedId=null;history=[];historyIndex=0;setup=editorSetup(state.turn);e.preset.value=id;updateDescription();message('Preset loaded.');render();return true;}
     function clearBoard(){mode='edit';tool='select';selectedId=null;return editState(B.clear(state),'Board cleared. Choose a piece to start building.');}
     function flip(){flipped=!flipped;render();return true;}
     function updateDescription(){const meta=presets.find(p=>p.id===e.preset.value);e.description.textContent=meta?meta.description:'';}
     presets.forEach(p=>{const option=doc.createElement('option');option.value=p.id;option.textContent=p.label;e.preset.appendChild(option);});e.preset.value=presets.some(p=>p.id===initialPreset)?initialPreset:presets[0].id;updateDescription();
     e.edit.addEventListener('click',()=>attempt(editCurrent));e.play.addEventListener('click',()=>attempt(startPlay));e.select.addEventListener('click',()=>attempt(()=>setTool('select')));e.erase.addEventListener('click',()=>attempt(()=>setTool('erase')));
-    e.turn.addEventListener('change',()=>attempt(()=>setSetupOptions(+e.turn.value,e.opening.checked)));e.opening.addEventListener('change',()=>attempt(()=>setSetupOptions(+e.turn.value,e.opening.checked)));
+    e.turn.addEventListener('change',()=>attempt(()=>setSetupOptions(+e.turn.value)));
     e.load.addEventListener('click',()=>attempt(()=>loadPreset(e.preset.value)));e.preset.addEventListener('change',updateDescription);e.clear.addEventListener('click',()=>attempt(clearBoard));e.flip.addEventListener('click',()=>attempt(flip));
     e.back.addEventListener('click',()=>attempt(()=>jumpTo(historyIndex-1)));e.forward.addEventListener('click',()=>attempt(()=>jumpTo(historyIndex+1)));e.end.addEventListener('click',()=>attempt(()=>play({t:'endTurn'})));
     function keydown(event){
@@ -361,7 +368,7 @@
     render();
     return{
       getState(){return{mode,tool:typeof tool==='object'?{...tool}:tool,selectedId,flipped,position:R.snapshot(state),setup:{...setup},historyIndex,historyLength:history.length,canUndo:mode==='play'&&historyIndex>0,canRedo:mode==='play'&&historyIndex<history.length-1,history:history.map(entry=>({label:entry.label,player:entry.player,action:entry.action?{...entry.action}:null}))};},
-      setTool:value=>attempt(()=>setTool(value)),selectSquare:(r,c)=>attempt(()=>selectSquare(r,c)),setSetupOptions:(turn,opening)=>attempt(()=>setSetupOptions(turn,opening)),startPlay:()=>attempt(startPlay),editCurrent:()=>attempt(editCurrent),play:action=>attempt(()=>play(action)),undo:()=>attempt(()=>jumpTo(historyIndex-1)),redo:()=>attempt(()=>jumpTo(historyIndex+1)),rotateSelected:dir=>attempt(()=>rotateSelected(dir)),deleteSelected:()=>attempt(deleteSelected),loadPreset:id=>attempt(()=>loadPreset(id)),clearBoard:()=>attempt(clearBoard),flip:()=>attempt(flip),
+      setTool:value=>attempt(()=>setTool(value)),selectSquare:(r,c)=>attempt(()=>selectSquare(r,c)),setSetupOptions:turn=>attempt(()=>setSetupOptions(turn)),startPlay:()=>attempt(startPlay),editCurrent:()=>attempt(editCurrent),play:action=>attempt(()=>play(action)),undo:()=>attempt(()=>jumpTo(historyIndex-1)),redo:()=>attempt(()=>jumpTo(historyIndex+1)),rotateSelected:dir=>attempt(()=>rotateSelected(dir)),deleteSelected:()=>attempt(deleteSelected),loadPreset:id=>attempt(()=>loadPreset(id)),clearBoard:()=>attempt(clearBoard),flip:()=>attempt(flip),
       destroy(){
         clearDrag();
         for(const [name,listener] of Object.entries(documentListeners))doc.removeEventListener(name,listener,true);

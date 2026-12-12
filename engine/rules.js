@@ -41,8 +41,7 @@ function actions(state){
       for(const [r,c] of G.attackOptions(state,p,movementBoard)) out.push({t:'attack',id:p.id,r,c});
     }
     if(state.budget.rotate){
-      // Equivalent lancer facings need not be searched twice. The server still
-      // accepts every cardinal facing, including a rotation to the same facing.
+      // Generate one action per distinct shield pattern, excluding the current pattern.
       const seen=new Set([G.shieldDirs(p).slice().sort().join(',')]);
       for(let dir=0;dir<4;dir++){
         const key=G.shieldDirs({...p,facing:dir}).sort().join(',');
@@ -73,6 +72,7 @@ function assertLegal(state,action){
     case 'rotate':
       if(!state.budget.rotate) throw new Error('Rotation already used this turn.');
       if(!Number.isInteger(action.dir)) throw new Error('Rotation requires an integer facing.');
+      if(!G.rotationChangesShields(p,action.dir)) throw new Error('Rotation must change shield directions.');
       break;
     default: throw new Error('Unknown action.');
   }

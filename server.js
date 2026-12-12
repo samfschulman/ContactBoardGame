@@ -428,10 +428,8 @@ function handleWsConnection(ws, req) {
         break;
       }
       case 'rotate': {
-        const pc = state.pieces.find(x => x.id === m.id);
-        if (!pc || pc.owner !== p || pc.removed) return note(c, 'Bad piece.');
-        if (!state.budget.rotate) return note(c, 'Rotation already used this turn.');
-        if (!Number.isInteger(m.dir)) return note(c, 'Rotation requires an integer facing.');
+        try { Rules.assertLegal(state, m); }
+        catch (error) { return note(c, error.message); }
         applyPieceAction(room, m);
         pubRoomState(c.roomCode);
         break;

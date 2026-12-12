@@ -739,7 +739,8 @@ function render(){
       if(options.moves.some(([a,b2])=>a===r&&b2===c)) cell.classList.add('hint-move');
       if(options.attacks.some(([a,b2])=>a===r&&b2===c)) cell.classList.add('hint-attack');
     }
-    if(rotateMode && ad!==null) cell.classList.add('rot-target');
+    const rotationTarget=rotateMode && ad!==null && ContactGame.rotationChangesShields(sel,ad);
+    if(rotationTarget) cell.classList.add('rot-target');
     const p=pieceAt(r,c);
     if(p){
       const el=document.createElement('div');
@@ -754,14 +755,13 @@ function render(){
     }
     cell.addEventListener('click', ()=>onCell(r,c));
     cell.addEventListener('mouseenter', ()=>{
-      if(!rotateMode || !sel) return;
-      const d=adjDir(sel.r,sel.c,r,c); if(d===null) return;
+      if(!rotationTarget) return;
       const img=document.querySelector('.piece.sel img');
-      if(img) img.style.transform='rotate('+(toDisplayFacing(d)*90)+'deg)';
+      if(img) img.style.transform='rotate('+(toDisplayFacing(ad)*90)+'deg)';
       cell.classList.add('rot-target-hover');
     });
     cell.addEventListener('mouseleave', ()=>{
-      if(!rotateMode || !sel) return;
+      if(!rotationTarget) return;
       const img=document.querySelector('.piece.sel img');
       if(img) img.style.transform='rotate('+(toDisplayFacing(sel.facing)*90)+'deg)';
       cell.classList.remove('rot-target-hover');
@@ -881,7 +881,7 @@ function onCell(r,c){
   const sel = options ? state.pieces.find(x=>x.id===options.id) : null;
   const ad = sel ? adjDir(sel.r,sel.c,r,c) : null;
   if(rotateMode){
-    if(ad!==null){ send({t:'rotate', id:options.id, dir:ad}); return; }
+    if(ad!==null && ContactGame.rotationChangesShields(sel,ad)){ send({t:'rotate', id:options.id, dir:ad}); return; }
     rotateMode=false; render(); return;
   }
   if(options){

@@ -136,39 +136,34 @@ function place(f, owner, type, r, c, facing) {
   return Game.pieceAt(f.controller.getState().position, r, c);
 }
 
-function normalPlay(f) {
+function startBlackPlay(f) {
   f.control('turn').value = '0';
-  f.control('opening').checked = false;
-  f.control('opening').dispatch('change');
+  f.control('turn').dispatch('change');
   f.controller.startPlay();
 }
 
 function lastEvaluation(f) { return f.evaluations.at(-1); }
 
-test('switching the setup side preserves Black’s opening preference for play and analysis', t => {
-  for (const opening of [true, false]) {
-    const f = fixture(t);
-    const turnControl = f.control('turn');
-    const openingControl = f.control('opening');
-    openingControl.checked = opening;
-    openingControl.dispatch('change');
+test('every new Black line starts with one move and later Black turns have two', t => {
+  const f = fixture(t), c=f.controller;
+  const turnControl=f.control('turn');
+  turnControl.value='1';
+  turnControl.dispatch('change');
+  assert.equal(lastEvaluation(f).position.budget.moves,2);
+  c.startPlay();
+  c.editCurrent();
 
-    turnControl.value = '1';
-    turnControl.dispatch('change');
-    assert.equal(openingControl.disabled, true);
-    assert.equal(lastEvaluation(f).position.budget.moves, 2);
-    f.controller.startPlay();
-    f.controller.editCurrent();
-
-    turnControl.value = '0';
-    turnControl.dispatch('change');
-    assert.equal(openingControl.checked, opening);
-    assert.equal(openingControl.disabled, false);
-    f.controller.startPlay();
-    const expectedMoves = opening ? 1 : 2;
-    assert.equal(f.controller.getState().position.budget.moves, expectedMoves);
-    assert.equal(lastEvaluation(f).position.budget.moves, expectedMoves);
-  }
+  startBlackPlay(f);
+  const start=c.getState().position;
+  assert.equal(start.budget.moves,1);
+  assert.equal(lastEvaluation(f).position.budget.moves,1);
+  const moves=Rules.actions(start).filter(action=>action.t==='move');
+  assert.equal(c.play(moves[0]),true);
+  assert.equal(c.play(moves.find(action=>action.id!==moves[0].id)),false);
+  c.play({t:'endTurn'});
+  c.play({t:'endTurn'});
+  assert.equal(c.getState().position.turn,0);
+  assert.equal(lastEvaluation(f).position.budget.moves,2);
 });
 
 test('the analysis board creates its panel permanently enabled in Edit and Play', t => {
@@ -186,7 +181,7 @@ test('the analysis board creates its panel permanently enabled in Edit and Play'
   f.controller.clearBoard();
   assert.ok(positions.length > before, 'an edit immediately supplies a new analysis position');
   place(f, 0, 'kicker', 3, 3, 2);
-  normalPlay(f);
+  startBlackPlay(f);
   assert.equal(f.controller.getState().mode, 'play');
   assert.equal(f.document.getElementById('analysis-board-app').dataset.mode, 'play');
   assert.equal(f.control('eval-bar').hidden, false);
@@ -262,7 +257,7 @@ test('a cancelled or gutter drop preserves the board and Play stays click-based'
   f.document.body.dispatch('pointerup', release);
   assert.deepEqual(c.getState().position, start);
 
-  normalPlay(f);
+  startBlackPlay(f);
   const playState = c.getState().position;
   slot().dispatch('pointerdown', pointer);
   f.document.hit = f.control('palette');
@@ -277,7 +272,7 @@ test('Play keeps analyzing the last completed turn through moves and history nav
   c.clearBoard();
   const piece = place(f, 0, 'kicker', 3, 3, 2);
   place(f, 1, 'kicker', 8, 6, 0);
-  normalPlay(f);
+  startBlackPlay(f);
   const baseline = c.getState().position;
   assert.equal(lastEvaluation(f).view.hold, false);
   const grid = f.control('grid');
@@ -285,7 +280,7 @@ test('Play keeps analyzing the last completed turn through moves and history nav
   grid.children[4 * Game.COLS + 3].click();
   const moved = c.getState().position;
   assert.equal(Game.pieceAt(moved, 4, 3).id, piece.id);
-  assert.equal(moved.budget.moves, 1);
+  assert.equal(moved.budget.moves, 0);
   assert.deepEqual(moved.moved, [piece.id]);
   assert.deepEqual(lastEvaluation(f).position, baseline);
   assert.equal(lastEvaluation(f).view.hold, true);
@@ -322,7 +317,7 @@ test('a new action after Undo discards the future and Undo can return to the sta
   const f = fixture(t), c = f.controller;
   c.clearBoard();
   const piece = place(f, 0, 'kicker', 2, 2, 2);
-  normalPlay(f);
+  startBlackPlay(f);
   const baseline = c.getState().position;
   c.play({t:'move', id:piece.id, r:3, c:2});
   c.play({t:'endTurn'});
@@ -350,7 +345,7 @@ test('capture history survives entering Edit and adding a replacement uses a fre
   c.clearBoard();
   const attacker = place(f, 0, 'kicker', 4, 4, 1);
   const victim = place(f, 1, 'sprinter', 4, 5, 2);
-  normalPlay(f);
+  startBlackPlay(f);
   const baseline = c.getState().position;
   c.play({t:'attack', id:attacker.id, r:4, c:5});
   const captured = c.getState().position;
@@ -373,7 +368,7 @@ test('capture history survives entering Edit and adding a replacement uses a fre
   assert.notEqual(replacement.id, victim.id);
   assert.notEqual(replacement.id, attacker.id);
   assert.equal(new Set(c.getState().position.pieces.map(p => p.id)).size, c.getState().position.pieces.length);
-  assert.deepEqual(lastEvaluation(f).position, c.getState().position);
+  assert.deepEqual(lastEvaluation(f).position, BoardState.preparePlay(c.getState().position,c.getState().setup));
 });
 
 test('the extended board renders and flips both corners and ranks without changing the position', t => {
@@ -426,7 +421,7 @@ test('move history groups actions into read-only turn rows and omits passes', t 
   c.clearBoard();
   const black = place(f, 0, 'kicker', 9, 0, 0);
   const white = place(f, 1, 'kicker', 6, 8, 2);
-  normalPlay(f);
+  startBlackPlay(f);
   const history = f.control('history');
   const rows = () => history.querySelectorAll('.history-turn').map(row=>row.children.map(child=>child.textContent));
   assert.deepEqual(rows(), []);
@@ -453,7 +448,7 @@ test('a winning edited board can enter Play, return to Edit and resume after rem
   const f = fixture(t), c = f.controller;
   c.clearBoard();
   for (const [r, column] of Game.OBJECTIVES) place(f, 0, 'kicker', r, column, 2);
-  normalPlay(f);
+  startBlackPlay(f);
   assert.equal(c.getState().position.over, true);
   assert.equal(c.getState().position.winner, 0);
   assert.equal(f.control('end-turn').disabled, true);
@@ -462,7 +457,7 @@ test('a winning edited board can enter Play, return to Edit and resume after rem
   c.selectSquare(...Game.OBJECTIVES[0]);
   assert.equal(c.getState().position.over, false);
   assert.equal(c.getState().position.winner, null);
-  normalPlay(f);
+  startBlackPlay(f);
   assert.equal(c.getState().position.over, false);
   assert.equal(f.control('end-turn').disabled, false);
   f.control('end-turn').click();
@@ -475,7 +470,7 @@ test('winning an objective game updates the eval immediately before End Turn', t
   const [first, second, last] = Game.OBJECTIVES;
   for (const [r, col] of [first, second]) place(f, 0, 'kicker', r, col, 2);
   const mover = place(f, 0, 'kicker', last[0]-1, last[1], 2);
-  normalPlay(f);
+  startBlackPlay(f);
   const baseline = c.getState().position;
 
   c.play({t:'move',id:mover.id,r:last[0],c:last[1]});
@@ -495,7 +490,7 @@ test('presets replace the board and old history; an empty preset evaluates and s
   c.loadPreset('three-lancers');
   const three = c.getState().position;
   assert.equal(three.pieces.filter(p => !p.removed && p.owner === 0 && p.type === 'lancer').length, 3);
-  normalPlay(f);
+  startBlackPlay(f);
   c.play({t:'endTurn'});
   c.loadPreset('empty');
   assert.equal(c.getState().mode, 'edit');
@@ -514,7 +509,7 @@ test('an illegal play action leaves the line, position and evaluation intact', t
   const f = fixture(t), c = f.controller;
   c.clearBoard();
   const piece = place(f, 0, 'kicker', 2, 2, 2);
-  normalPlay(f);
+  startBlackPlay(f);
   const before = c.getState();
   assert.equal(c.play({t:'move', id:piece.id, r:9, c:8}), false);
   assert.deepEqual(c.getState().position, before.position);
@@ -529,7 +524,7 @@ test('a second click on a current-side piece previews and commits a flipped Play
   c.clearBoard();
   const piece = place(f, 0, 'lancer', 4, 4, 2);
   place(f, 1, 'blocker', 4, 3, 0);
-  normalPlay(f);
+  startBlackPlay(f);
   c.flip();
   const baseline = c.getState().position;
   const grid = f.control('grid');
@@ -541,8 +536,12 @@ test('a second click on a current-side piece previews and commits a flipped Play
   square(4, 4).click();
   assert.ok(grid.querySelectorAll('.is-move').length);
   square(4, 4).click();
-  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 4);
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 2);
   assert.equal(grid.querySelectorAll('.is-move').length, 0);
+  square(3, 4).click();
+  assert.deepEqual(c.getState().position, baseline, 'a Lancer half-turn keeps its rotation budget');
+  assert.equal(c.getState().historyLength,1);
+  square(4, 4).click();
 
   const occupiedTarget = square(4, 3);
   assert.match(occupiedTarget.getAttribute('aria-label'), /rotate Lancer east/);
@@ -569,14 +568,14 @@ test('Escape and a nonadjacent click cancel rotation without spending the action
   const f = fixture(t), c = f.controller;
   c.clearBoard();
   const piece = place(f, 0, 'kicker', 0, 0, 2);
-  normalPlay(f);
+  startBlackPlay(f);
   const grid = f.control('grid');
   const square = (r, c) => grid.children[r * Game.COLS + c];
   const baseline = c.getState().position;
 
   square(0, 0).click();
   square(0, 0).click();
-  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 2, 'corner pieces get in-bounds targets');
+  assert.equal(grid.querySelectorAll('.is-rotate-target').length, 1, 'only the effective in-bounds direction is shown');
   f.document.body.dispatch('keydown', {key:'Escape'});
   assert.equal(grid.querySelectorAll('.is-rotate-target').length, 0);
   assert.equal(c.getState().selectedId, piece.id);

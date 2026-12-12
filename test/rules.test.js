@@ -76,6 +76,19 @@ test('any integer facing is normalized; generated rotations deduplicate lancer s
   assert.throws(()=>R.applyAction(n,{t:'rotate',id:0,dir:2}),/Rotation already/);
 });
 
+test('rotations that leave shields in place do not use the action budget',()=>{
+  const s=state([piece(0,'lancer',4,4,0),piece(0,'sprinter',4,6,2),piece(1,'kicker',9,8)]);
+  for(const [id,dir] of [[0,0],[0,-2],[1,6]]){
+    assert.equal(G.rotationChangesShields(s.pieces[id],dir),false);
+    assert.throws(()=>R.applyAction(s,{t:'rotate',id,dir}),/must change shield directions/);
+  }
+  assert.equal(s.budget.rotate,true);
+  assert.deepEqual(s.pieces.slice(0,2).map(p=>p.facing),[0,2]);
+  const next=R.applyAction(s,{t:'rotate',id:0,dir:1});
+  assert.equal(next.budget.rotate,false);
+  assert.deepEqual(G.shieldDirs(next.pieces[0]),[1,3]);
+});
+
 test('custom objectives and winner zero are preserved, with immediate move wins',()=>{
   const s=state([piece(0,'kicker',4,4),piece(1,'kicker',9,8)],{objectives:[[3,4]]});
   const n=R.applyAction(s,{t:'move',id:0,r:3,c:4});

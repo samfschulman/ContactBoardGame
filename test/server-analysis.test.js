@@ -267,6 +267,26 @@ test('room move history groups canonical piece actions and follows undo, joins a
   assert.deepEqual(reconnected.lastState().moveHistory,[]);
 });
 
+test('room rotations that leave shields in place preserve budget and move history',async()=>{
+  const h=await serverFixture({objectives:[[6,4]],pieces:[
+    {owner:0,type:'lancer',r:3,c:2,facing:0},
+    {owner:1,type:'kicker',r:9,c:8,facing:0},
+  ]});
+  const black=h.connect('black'),room=h.create(black,false);
+  const white=h.join(h.connect('white'),room,true);
+  const before=clone(room.state);
+  for(const dir of [0,2]) {
+    black.receive({t:'rotate',id:0,dir});
+    assert.match(black.frames.at(-1).text,/must change shield directions/);
+    assert.deepEqual(clone(room.state),before);
+    assert.deepEqual(white.lastState().moveHistory,[]);
+    assert.equal(white.lastState().canUndo,false);
+  }
+  black.receive({t:'rotate',id:0,dir:1});
+  assert.equal(room.state.budget.rotate,false);
+  assert.deepEqual(white.lastState().moveHistory,[{player:0,actions:['Lc10>']}]);
+});
+
 test('actual new-game handler preserves room policy and advances its committed revision',async()=>{
   for(const playersEnabled of [false,true]) {
     const h=await serverFixture(),black=h.connect('black'),room=h.create(black,playersEnabled);

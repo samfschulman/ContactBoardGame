@@ -234,6 +234,20 @@ test('flipping keeps White-positive scores, fixed notation, and the running sear
   assert.ok(+f.white.style.flexGrow > +f.black.style.flexGrow);
 });
 
+test('the opening suggestion rejects a line with two movements', async t => {
+  const f=fixture(t),state=Game.freshState();
+  const moves=Rules.actions(state).filter(action=>action.t==='move');
+  const first=moves[0],second=moves.find(action=>action.id!==first.id),end={t:'endTurn'};
+  f.panel.setPosition(state);
+  await flush();
+  const worker=f.workers[0];
+  worker.reply('progress',{score:8,completedDepth:2,pv:[{player:0,actions:[first,second,end]}]});
+  assert.equal(f.control('suggestion').textContent,'');
+  assert.equal(f.control('line').children.length,0);
+  worker.reply('result',{score:8,completedDepth:2,pv:[{player:0,actions:[first,end]}]});
+  assert.match(f.control('suggestion').textContent,/Suggested:.*End turn/);
+});
+
 test('disable cancels analysis, stale callbacks stay ignored, and re-enable starts fresh', async t => {
   const f = fixture(t), state = Game.freshState();
   f.panel.setPosition(state);

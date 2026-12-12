@@ -41,8 +41,8 @@ sign-in. Everything on this board stays in the browser.
 In **Edit** mode, drag either color's pieces from the palette onto the board.
 Drag a piece between squares to move it or off the board to remove it. To
 rotate a piece, select it, click or tap it again, and choose an adjacent square.
-There are no inventory limits. Choose the side to play and whether Black
-should use its reduced opening budget before playing.
+There are no inventory limits. Choose the side to play. A new line starting
+with Black begins with one movement action.
 
 Presets include the original layout, the Git three-lancer layout, the wider
 three-lancer layout from the sketch, the earlier one-lancer trial with fast wings,
@@ -50,7 +50,8 @@ and an empty board. Loading a preset or clearing the board starts a new position
 
 **Play** mode follows the shared game rules for both sides. Select a piece to
 see its moves and captures. Click the selected piece again to choose a rotation,
-then click an adjacent square to face it. **Undo** and **Redo** step through
+then click an adjacent square to face it. Only directions that change the
+piece’s shields spend the rotation action. **Undo** and **Redo** step through
 actions, including End Turn. Playing a different action after undoing starts a
 new continuation. Switching to Edit lets you change the displayed position.
 
