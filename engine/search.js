@@ -47,13 +47,37 @@
     return key;
   }
 
+  // Keep some room for plans that use different pieces. Otherwise several
+  // facings or neighboring destinations for one pair can fill the shortlist.
+  function diverseMovePlans(ordered, width, minimumMoves) {
+    if (width < 4 || ordered.length <= width) return ordered;
+    const ordinarySlots = width - 2;
+    const leads = ordered.slice(0, ordinarySlots);
+    const alternatives = ordered.slice(ordinarySlots);
+    const planKey = turn => {
+      const movers = turn.actions.filter(action => action.t === 'move').map(action => action.id);
+      return movers.length >= minimumMoves ? movers.sort((a, b) => a - b).join(',') : null;
+    };
+    const plans = new Set(leads.map(planKey));
+    const selected = new Set();
+    for (const turn of alternatives) {
+      const plan = planKey(turn);
+      if (plan === null || plans.has(plan)) continue;
+      plans.add(plan);
+      leads.push(turn);
+      selected.add(turn);
+      if (leads.length === width) break;
+    }
+    return leads.concat(alternatives.filter(turn => !selected.has(turn)));
+  }
+
   function positionCaches(state, settings, profile, cache) {
     const empty = () => ({ turns: new Map(), wins: new Map(), captures: new Map(), claims: new Map(),
-      fast: new Map(), quiet: new Map() });
+      fast: new Map(), quiet: new Map(), bounds: new Map() });
     if (!cache) return empty();
     // The compact node keys assume an unchanged roster and objective layout.
     // A worker may reuse evaluated positions only within the same setup and
-    // scoring profile. Search bounds and root-only defense proofs stay local.
+    // search and scoring profile. Special root searches use their own table.
     const signature = JSON.stringify([state.pieces.map(p => [p.id, p.owner, p.type]), state.objectives, settings]);
     if (cache.signature !== signature || profile.some((part, i) => part !== cache.profile?.[i])) {
       Object.assign(cache, { signature, profile, positions: empty() });
@@ -81,11 +105,12 @@
     const boardOf = s => boardKey(s, customEvaluator);
     const quietOptions = { ...options.evaluationOptions, fast: false };
     const fastOptions = { ...quietOptions, fast: true };
-    const table = new Map(), rootDefenseCache = new Map();
+    const rootTable = new Map(), rootDefenseCache = new Map();
     const { turns: turnCache, wins: winCache, captures: captureCache, claims: claimCache,
-      fast: fastScores, quiet: quietScores } =
-      positionCaches(state, [policyLimit, policyWeight, quietOptions], [evaluator, leafValue, actionPolicy], options.cache);
-    let nodes = 0, work = 0, generated = 0, pruned = 0, cacheHits = 0, aborted = false;
+      fast: fastScores, quiet: quietScores, bounds: table } =
+      positionCaches(state, [policyLimit, policyWeight, quietOptions, innerWidth, beamWidth],
+        [evaluator, leafValue, actionPolicy], options.cache);
+    let nodes = 0, work = 0, generated = 0, pruned = 0, cacheHits = 0, resumedDepth = 0, aborted = false;
 
     function check(force = false) {
       if (force || (++work & 31) === 0) {
@@ -120,7 +145,7 @@
       const mate = !state.over && isMate(completed.score);
       const winningLine = mate ? (completed.score > 0 ? 0 : 1) : null;
       const winIn = mate ? Math.ceil((E.WIN_SCORE - Math.abs(completed.score) + 1) / 2) : null;
-      return { ...completed, winningLine, winIn, nodes, generated, pruned, cacheHits, elapsedMs: now() - started,
+      return { ...completed, winningLine, winIn, nodes, generated, pruned, cacheHits, resumedDepth, elapsedMs: now() - started,
         aborted, selective: true, terminal: !!state.over, winner: initialWinner, draw: E.isTerminalDraw(state),
         requestedDepth: maxDepth, beamWidth, rootWidth, breakdown: initial.breakdown || null };
     }
@@ -172,6 +197,44 @@
       return remember(captureCache, key, turns, 4500);
     }
 
+    function captureExtensions(s, captures) {
+      const sign = signFor(s.turn);
+      const byScore = (a, b) => sign * (b.score - a.score) || b.preference - a.preference;
+      const preferenceFor = (position, action) => {
+        const prior = actionPolicy?.(position, action);
+        return Number.isFinite(prior) ? prior : 0;
+      };
+      const extensions = [];
+      for (const capture of captures) {
+        const position = capture.beforeEnd;
+        if (!position.budget.moves) continue;
+        const prefix = capture.actions.slice(0, -1);
+        let prefixPreference = 0;
+        if (actionPolicy) {
+          let partial = s;
+          for (const action of prefix) {
+            prefixPreference += preferenceFor(partial, action);
+            partial = R.applyAction(partial, action, GENERATED);
+          }
+        }
+        let moves = R.actions(position).filter(action => action.t === 'move')
+          .map(action => ({ action, prior: preferenceFor(position, action) }));
+        if (actionPolicy && moves.length > policyLimit) {
+          moves = moves.sort((a, b) => b.prior - a.prior).slice(0, policyLimit);
+        }
+        const continuations = moves.map(({ action, prior }) => {
+          check();
+          generated++;
+          const state = R.applyAction(position, action, GENERATED);
+          const board = boardOf(state);
+          return { state, board, actions: [...prefix, action], capture,
+            score: staticScore(state, true, board), preference: (prefixPreference + prior) / (prefix.length + 1) };
+        });
+        extensions.push(...continuations.sort(byScore).slice(0, 2));
+      }
+      return extensions.sort(byScore);
+    }
+
     function claimTurns(s, key, captures) {
       const cacheKey = key + ':' + Boolean(captures.length);
       if (claimCache.has(cacheKey)) return claimCache.get(cacheKey);
@@ -210,6 +273,8 @@
       const sign = signFor(s.turn);
       const actionCount = s.budget.moves + +s.budget.rotate + +s.budget.attack;
       const candidates = new Map();
+      const develop = s.budget.moves === 2 && !underThreat && !s.pieces.some(piece => !piece.removed &&
+        s.objectives.some(([r, c]) => r === piece.r && c === piece.c));
 
       function finish(node) {
         const prior = candidates.get(node.board);
@@ -243,12 +308,23 @@
           return { action, preference: Number.isFinite(logit) ? logit : 0 };
         });
         const mean = ranked.reduce((sum, choice) => sum + choice.preference, 0) / ranked.length;
-        for (const choice of ranked) choice.preference = Math.max(-4, Math.min(4, choice.preference - mean));
-        if (underThreat || ranked.length <= policyLimit) return ranked;
-        ranked.sort((a, b) => b.preference - a.preference);
-        // Preserve capture and objective moves even when the policy gives them a low prior.
-        return ranked.filter(({ action }, index) => index < policyLimit || action.t === 'attack' ||
-          (action.t === 'move' && position.objectives.some(([r, c]) => r === action.r && c === action.c)));
+        let selected = ranked;
+        if (!underThreat && ranked.length > policyLimit) {
+          // Use the model's actual order for the cutoff. Clipping first can
+          // turn different high scores into ties and lose its best actions.
+          ranked.sort((a, b) => b.preference - a.preference);
+          const movers = new Set();
+          selected = ranked.filter(({ action }, index) => {
+            const move = action.t === 'move';
+            const keep = index < policyLimit || action.t === 'attack' || (move &&
+              (position.objectives.some(([r, c]) => r === action.r && c === action.c) ||
+              (develop && movers.size < 3 && !movers.has(action.id))));
+            if (keep && move) movers.add(action.id);
+            return keep;
+          });
+        }
+        for (const choice of selected) choice.preference = Math.max(-4, Math.min(4, choice.preference - mean));
+        return selected;
       }
 
       for (let layer = 0; layer < actionCount && beam.length; layer++) {
@@ -290,11 +366,12 @@
           beam = prefixes.sort((a, b) => a.loses - b.loses).slice(0, layerWidth);
         } else {
           if (underThreat) ordered.sort((a, b) => a.loses - b.loses);
-          beam = ordered.slice(0, layerWidth);
+          beam = (develop ? diverseMovePlans(ordered, layerWidth, 1) : ordered).slice(0, layerWidth);
         }
       }
 
-      const ordered = [...candidates.values()].sort(byScore);
+      const ranked = [...candidates.values()].sort(byScore);
+      const ordered = develop ? diverseMovePlans(ranked, width, 2) : ranked;
       const safe = [];
       const placements = new Set();
       const rotations = [];
@@ -319,7 +396,8 @@
       // scored too low to survive the action beam. Search one such complete
       // turn alongside the normal shortlist.
       if (width > 1 && s.budget.attack) {
-        for (const capture of captureTurns(s, key)) {
+        const captures = captureTurns(s, key);
+        for (const capture of captures) {
           const candidate = candidates.get(capture.board) || capture;
           if (safe.includes(candidate)) break;
           if (loses(candidate)) continue;
@@ -328,6 +406,37 @@
           safe.sort(byScore);
           break;
         }
+
+        // A capture can leave another piece free to move. Extend more than
+        // one capture route: facing affects the reply, and an extra move can
+        // prepare a recapture or develop a different part of the board.
+        const attackKey = action => action.id + ':' + action.r + ':' + action.c;
+        const fullCaptures = new Set();
+        for (const candidate of safe) {
+          const attack = candidate.actions.find(action => action.t === 'attack');
+          if (attack && candidate.actions.filter(action => action.t === 'move').length === s.budget.moves) {
+            fullCaptures.add(attackKey(attack));
+          }
+        }
+        const extendable = captures.filter(capture =>
+          !fullCaptures.has(attackKey(capture.actions.at(-2))));
+        const extended = new Set();
+        const searched = new Set(safe.map(candidate => candidate.key));
+        for (const extension of captureExtensions(s, extendable)) {
+          if (extended.size >= 2) break;
+          if (extended.has(extension.capture)) continue;
+          check();
+          const candidate = finish(extension);
+          if (searched.has(candidate.key)) {
+            extended.add(extension.capture);
+            continue;
+          }
+          if (loses(candidate)) continue;
+          safe.push(candidate);
+          searched.add(candidate.key);
+          extended.add(extension.capture);
+        }
+        if (extended.size) safe.sort(byScore);
       }
       // An immediately losing turn cannot improve any safe line. Retain a
       // legal losing line when every generated option allows the reply.
@@ -393,7 +502,24 @@
       return best;
     }
 
-    function search(s, key, depth, alpha, beta, ply, rootBeam) {
+    const rootBoard = boardOf(state);
+    const rootKey = turnKey(state, rootBoard);
+    const boundKey = (key, width, layerWidth) => key + ':' + width + ':' + layerWidth;
+    let rootBeam = beamWidth;
+    let rootBounds = rootTable;
+
+    function chooseRootTable() {
+      // Root defense can consider more alternatives than the same position
+      // as a reply. Its bounds are only valid for this search.
+      const passed = R.applyAction(state, END_TURN, GENERATED);
+      if (immediateWin(passed, turnKey(passed, rootBoard))) return rootTable;
+      const previous = priorTurns.get(rootKey);
+      if (previous && !generateTurns(state, rootKey, rootWidth, rootBeam, true)
+        .some(candidate => candidate.key === previous.key)) return rootTable;
+      return table;
+    }
+
+    function search(s, key, depth, alpha, beta, ply) {
       check(true);
       nodes++;
       if (s.over) {
@@ -407,8 +533,10 @@
       const width = ply === 0 ? rootWidth : innerWidth;
       const layerWidth = ply === 0 ? rootBeam : beamWidth;
       const atRoot = ply === 0;
-      const tableKey = key + ':' + width + ':' + layerWidth + ':' + +atRoot;
-      const entry = table.get(tableKey);
+      const tableKey = boundKey(key, width, layerWidth);
+      const bounds = atRoot ? rootBounds : table;
+      const record = bounds.get(tableKey);
+      const entry = record?.exact?.depth === depth ? record.exact : record?.deepest;
       // Reuse a bound at the same leaf horizon. A deeper entry can guide
       // ordering, but its score answers a different depth-limited question.
       if (entry && entry.depth === depth) {
@@ -426,11 +554,14 @@
         completed = { ...completed, bestTurn: first.actions, pv: [{ player: s.turn, actions: first.actions }] };
       }
       const previous = priorTurns.get(key);
-      if (previous && !candidates.some(candidate => candidate.key === previous.key) &&
+      // An external continuation can extend the root shortlist. Interior
+      // hints are for ordering, so they cannot change the bounds in the
+      // reusable table for positions underneath the root.
+      if (atRoot && previous && !candidates.some(candidate => candidate.key === previous.key) &&
         !immediateWin(previous.state, previous.key)) {
         candidates = [...candidates, previous];
       }
-      const preferred = candidates.find(c => c.key === (entry?.firstKey ?? previous?.key));
+      const preferred = candidates.find(c => c.key === (record?.deepest.firstKey ?? previous?.key));
       if (preferred && preferred !== candidates[0]) {
         candidates = [preferred, ...candidates.filter(c => c !== preferred)];
       }
@@ -444,10 +575,10 @@
           // turn only needs a full search if it improves on that turn's bound.
           const scoutAlpha = sign > 0 ? alpha : beta - 0.000001;
           const scoutBeta = sign > 0 ? alpha + 0.000001 : beta;
-          next = search(candidate.state, candidate.key, depth - 1, scoutAlpha, scoutBeta, ply + 1, rootBeam);
+          next = search(candidate.state, candidate.key, depth - 1, scoutAlpha, scoutBeta, ply + 1);
         }
         if (!next || (next.score > alpha && next.score < beta)) {
-          next = search(candidate.state, candidate.key, depth - 1, alpha, beta, ply + 1, rootBeam);
+          next = search(candidate.state, candidate.key, depth - 1, alpha, beta, ply + 1);
         }
         if (sign * (next.score - best) > 0) {
           best = next.score;
@@ -459,18 +590,37 @@
         if (alpha >= beta) break;
       }
       const flag = best <= alphaOriginal ? 'upper' : best >= betaOriginal ? 'lower' : 'exact';
-      if (!entry || depth >= entry.depth) {
+      const keepExact = flag === 'exact' && (!record?.exact || depth >= record.exact.depth);
+      const keepDeepest = !record || depth >= record.deepest.depth;
+      if (keepExact || keepDeepest) {
         const score = isMate(best) ? best + Math.sign(best) * ply : best;
-        remember(table, tableKey, { depth, score, flag, pv, firstKey }, 24000);
+        const updated = { depth, score, flag, pv, firstKey };
+        // A speculative deeper search can leave only a bound. Keep the
+        // last exact result as a starting point when play reaches this node.
+        remember(bounds, tableKey, {
+          deepest: keepDeepest ? updated : record.deepest,
+          exact: keepExact ? updated : record?.exact,
+        }, 24000);
       }
       return { score: best, pv };
     }
 
-    const rootKey = turnKey(state, boardOf(state));
-    let rootBeam = beamWidth;
-    for (let depth = 1; depth <= maxDepth; depth++) {
-      try {
-        const found = search(state, rootKey, depth, -Infinity, Infinity, 0, rootBeam);
+    try {
+      check(true);
+      if (!immediateWin(state, rootKey)) rootBounds = chooseRootTable();
+      const retained = rootBounds === table && priorTurns.has(rootKey) ?
+        table.get(boundKey(rootKey, rootWidth, rootBeam))?.exact : null;
+      // A validated prior line only locates the position. The engine's own
+      // completed bound supplies the score and the depth to resume from.
+      if (retained && retained.depth <= maxDepth && (!balancedReplies || retained.depth % 2 === 0)) {
+        resumedDepth = retained.depth;
+      }
+      // Playing during an active search cancels that worker. A new worker
+      // can still start at the continuation's horizon and verify its score.
+      const hintedDepth = !balancedReplies && priorTurns.has(rootKey) &&
+        Number.isInteger(prior.depth) && prior.depth >= 2 && prior.depth <= maxDepth ? prior.depth : 1;
+      for (let depth = resumedDepth || hintedDepth; depth <= maxDepth; depth++) {
+        const found = search(state, rootKey, depth, -Infinity, Infinity, 0);
         const immediate = Math.abs(found.score) === E.WIN_SCORE;
         // The odd iteration improves move ordering. Its last ordinary turn
         // has no full-width reply, so keep the previous round's score and PV.
@@ -482,12 +632,14 @@
         // No search can find a faster win than a legal win on this turn.
         if (immediate) break;
         // A losing line in a selective search merits a wider look at defenses.
-        if (isMate(found.score) && signFor(state.turn) * found.score < 0) rootBeam = Math.min(80, rootBeam * 2);
-      } catch (error) {
-        if (error !== STOP) throw error;
-        aborted = true;
-        break;
+        if (depth < maxDepth && isMate(found.score) && signFor(state.turn) * found.score < 0 && rootBeam < 80) {
+          rootBeam = Math.min(80, rootBeam * 2);
+          rootBounds = chooseRootTable();
+        }
       }
+    } catch (error) {
+      if (error !== STOP) throw error;
+      aborted = true;
     }
 
     return result();

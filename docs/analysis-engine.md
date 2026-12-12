@@ -6,9 +6,10 @@ material units. **Learned** is the default on the analysis board and in
 multiplayer when the viewer can use evaluation. Choose **Classic** to use the
 same turn search with the handcrafted evaluation and move ordering.
 
-The bundled model trained on 986 self-play games on the original 11-row board.
-It ranks legal actions on the expanded 13-row board using the current
-coordinates, objectives, and action budgets. It contributes a small outcome
+The bundled policy was fine-tuned on 601 self-play games on the 13×9 board
+using the original, three-lancer, and wide three-lancer setups. Training
+compares complete turns, including whether a second movement is better than
+ending at the same position. The prior value head contributes a small outcome
 estimate when scoring the end of a searched line. A bounded rules search
 verifies all legal replies before displaying
 **Forced win**. Longer selective lines appear as **Winning line**. If the
@@ -130,10 +131,11 @@ The server exposes the shared engine assets at `/analysis/`. The main browser
 page submits a new analysis when it receives a changed, authorized committed
 position. Chat, clocks, draw offers, player metadata and rotation-hover rendering
 do not launch duplicate searches.
-A new position cancels an in-flight search. A worker that finishes can reuse
-generated turns, win checks and static evaluations on the same setup and
-engine. Request IDs guard against stale updates after a move, undo or room
-change.
+A new position cancels an in-flight search. On a played continuation, a worker
+that finished can resume from an exact stored result and deepen it. A new worker
+uses the verified continuation to target the previous horizon. Compatible
+positions also reuse generated turns, win checks, and static evaluations.
+Request IDs guard against stale updates after a move, undo or room change.
 
 ## Rules and state contract
 
@@ -193,8 +195,8 @@ The browser UMD globals are `ContactGame`, `ContactRules`,
 `ContactEvaluation`, `ContactEngine` and `ContactAnalysisPanel`. `analyze()` is
 synchronous and should run in a Worker, rather than on the UI thread.
 Programmatic callers can opt into paired-depth results with
-`balancedReplies: true`. The browser worker always enables this option. With it
-enabled, the engine reports the deepest completed turn pair or a verified
+`balancedReplies: true`. With it enabled, the engine reports the deepest
+completed turn pair or a verified
 current-turn win. If no pair finishes, `completedDepth` remains zero and the
 returned score is the static fallback.
 

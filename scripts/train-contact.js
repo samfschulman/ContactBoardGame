@@ -42,8 +42,11 @@ function opening(index, random, presets) {
   if (random() < 0.5) return state;
   const turns = 1 + index % 3;
   for (let i = 0; i < turns && !state.over; i++) {
-    const moves = Rules.actions(state).filter(action => action.t === 'move');
-    if (moves.length) state = Rules.applyAction(state, moves[Math.floor(random() * moves.length)], GENERATED);
+    while (!state.over && state.budget.moves) {
+      const moves = Rules.actions(state).filter(action => action.t === 'move');
+      if (!moves.length) break;
+      state = Rules.applyAction(state, moves[Math.floor(random() * moves.length)], GENERATED);
+    }
     if (!state.over) state = Rules.applyAction(state, END, GENERATED);
   }
   return state;
@@ -121,29 +124,43 @@ function trainTurn(state, random, sample, check, learned) {
   }
 
   const root = rankAtomic(state, random, sample, learned);
-  const top = root[0];
-  const second = root.find(row => row !== top && row.action.t !== 'endTurn' &&
-    (row.action.id !== top.action.id || row.action.t !== top.action.t));
-  const starts = second ? [top, second] : [top];
-  if (root.at(-1).action.t === 'endTurn') {
-    starts.push(root.at(-1));
-  } else if (second && random() < 0.22) {
-    const different = root.find(row => !starts.includes(row) && row.action.t !== 'endTurn');
-    if (different) starts.push(different);
+  const starts = [];
+  const pieces = new Set();
+  for (const row of root) {
+    if (row.action.t === 'endTurn' || pieces.has(row.action.id)) continue;
+    starts.push(row);
+    pieces.add(row.action.id);
+    if (starts.length === 3) break;
   }
+  starts.push(root.find(row => row.action.t === 'endTurn'));
 
   const sign = signFor(state.turn);
-  const replies = starts.map(forced => {
-    const plan = playGreedy(state, random, sample, check, learned, forced, root);
+  const replySeed = Math.floor(random() * 0x100000000);
+  function examine(plan) {
     if (plan.state.over) return { ...plan, score: sign * Evaluation.evaluate(plan.state).score, safe: true };
     if (Rules.findWinningTurn(plan.state, check)?.length) {
       return { ...plan, score: -Evaluation.WIN_SCORE, safe: false };
     }
-    const reply = playGreedy(plan.state, random, Math.max(6, Math.floor(sample * 0.65)), check, learned);
+    const reply = playGreedy(plan.state, seeded(replySeed), Math.max(6, Math.floor(sample * 0.65)), check, learned);
     const score = sign * (0.76 * Evaluation.evaluate(reply.state, FAST).score +
       0.24 * Evaluation.evaluate(plan.state, FAST).score);
     return { ...plan, score, safe: true };
-  }).sort((a, b) => b.score - a.score);
+  }
+
+  const candidates = [];
+  for (const forced of starts) {
+    const plan = playGreedy(state, random, sample, check, learned, forced, root);
+    candidates.push(plan);
+    // Compare a second movement with ending at that exact prefix. Train
+    // either answer when playing it out exposes a better or worse reply.
+    const step = plan.path.findIndex(({ state, action }) => action.t === 'move' && state.moved.length);
+    if (step > 0) {
+      const prefix = plan.path[step].state;
+      candidates.push({ state: Rules.applyAction(prefix, END, GENERATED),
+        path: [...plan.path.slice(0, step), { state: prefix, action: END, ranks: plan.path[step].ranks }] });
+    }
+  }
+  const replies = candidates.map(examine).sort((a, b) => b.score - a.score);
 
   const preferred = replies[0];
   const plausible = replies.filter(plan => plan.safe && plan.score > preferred.score - 6);
@@ -171,11 +188,11 @@ function recordExamples(turn, random) {
   for (let step = 0; step < preferred.path.length; step++) {
     const { state, action, ranks, exact } = preferred.path[step];
     let alternative = trustworthy && strongestRejected(state, action, ranks, random);
-    if (trustworthy && step === 0) {
+    if (trustworthy) {
       const key = actionKey(action);
       const refuted = replies.find(plan => plan !== preferred && plan.score < preferred.score - 0.4 &&
-        actionKey(plan.path[0].action) !== key);
-      if (refuted) alternative = refuted.path[0].action;
+        plan.path[step]?.state === state && actionKey(plan.path[step].action) !== key);
+      if (refuted) alternative = refuted.path[step].action;
     }
     if (!alternative && (step > 0 || preferred !== actual)) continue;
     if (alternative) {
@@ -268,6 +285,7 @@ function main() {
   };
 
   const model = values.resume ? Neural.validate(JSON.parse(fs.readFileSync(values.resume, 'utf8'))) : Neural.create(options.seed);
+  const reference = structuredClone(model);
   const started = performance.now();
   const firstCount = Math.floor(options.games * 0.4) || 1;
   const firstEnd = started + options.seconds * 460;
@@ -289,7 +307,16 @@ function main() {
     fit: secondFit, heldOutFit: measure(model, second.validation), seconds: (performance.now() - followStart) / 1e3 };
   console.log(JSON.stringify({ phase: 'learned self-play', ...phaseTwo }));
 
-  const summary = { options, phases: [phaseOne, phaseTwo], finalHeldOut: measure(model, first.validation.concat(second.validation)),
+  const heldOut = first.validation.concat(second.validation);
+  const referenceHeldOut = measure(reference, heldOut);
+  const trainedHeldOut = measure(model, heldOut);
+  const accepted = {
+    policy: trainedHeldOut?.policyLoss < referenceHeldOut?.policyLoss,
+    value: trainedHeldOut?.valueMse < referenceHeldOut?.valueMse,
+  };
+  if (!accepted.policy) model.policy = reference.policy;
+  if (!accepted.value) model.value = reference.value;
+  const summary = { options, phases: [phaseOne, phaseTwo], referenceHeldOut, trainedHeldOut, accepted, finalHeldOut: measure(model, heldOut),
     elapsedSeconds: (performance.now() - started) / 1e3 };
   fs.writeFileSync(values.output, JSON.stringify(model) + '\n');
   if (values.report) fs.writeFileSync(values.report, JSON.stringify(summary, null, 2) + '\n');

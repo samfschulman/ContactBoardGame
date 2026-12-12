@@ -22,8 +22,8 @@ function seeded(seed) {
 function heldOutOpening(index, seed, preset) {
   const random = seeded(seed ^ Math.imul(index + 1, 0x9e3779b9));
   let state = Board.preset(preset);
-  // The one-lancer formation is held out of training. Vary its first few
-  // turns, then give both competitors exactly the same resulting position.
+  // Vary the first few turns, then give both competitors exactly the same
+  // resulting position with colors reversed.
   const setupTurns = index === 0 ? 0 : 1 + (index - 1) % 4;
   for (let turn = 0; turn < setupTurns && !state.over; turn++) {
     const moves = Rules.actions(state).filter(action => action.t === 'move');
@@ -96,6 +96,7 @@ function numeric(name, raw, minimum = 1, integer = true) {
 function main() {
   const { values } = parseArgs({ options: {
     baseline: { type: 'string' },
+    'baseline-weights': { type: 'string' },
     'baseline-label': { type: 'string' },
     weights: { type: 'string', default: path.resolve(__dirname, '../public/contact-model.json') },
     report: { type: 'string' },
@@ -114,7 +115,7 @@ function main() {
     help: { type: 'boolean' },
   } });
   if (values.help) {
-    console.log('node scripts/arena-contact.js [--baseline path/to/frozen-checkout] [--weights weights.json] [--pairs 4] [--time-ms 75] [--max-depth 8] [--turn-limit 65] [--seed 94027] [--preset one-lancer] [--report result.json]');
+    console.log('node scripts/arena-contact.js [--baseline path/to/frozen-checkout] [--baseline-weights incumbent.json] [--weights weights.json] [--pairs 4] [--time-ms 75] [--max-depth 8] [--turn-limit 65] [--seed 94027] [--preset one-lancer] [--report result.json]');
     return;
   }
   const pairs = numeric('pairs', values.pairs);
@@ -133,7 +134,10 @@ function main() {
   if (baselineGame.ROWS !== Game.ROWS || baselineGame.COLS !== Game.COLS) {
     throw new Error('The baseline checkout must use the same board dimensions (' + Game.ROWS + ' rows by ' + Game.COLS + ' columns).');
   }
-  const baseline = require(path.join(baselineRoot, 'engine/search.js')).analyze;
+  const baseline = values['baseline-weights']
+    ? require(path.join(baselineRoot, 'engine/learned-bot.js'))
+      .create(JSON.parse(fs.readFileSync(values['baseline-weights'], 'utf8')), config).analyze
+    : require(path.join(baselineRoot, 'engine/search.js')).analyze;
   const learned = LearnedBot.create(JSON.parse(fs.readFileSync(values.weights, 'utf8')), config).analyze;
   const engines = { baseline, learned };
   const measurements = { baseline: stats(), learned: stats() };
@@ -152,7 +156,8 @@ function main() {
       console.log(JSON.stringify(result));
     }
   }
-  const baselineLabel = values['baseline-label'] || (values.baseline ? 'external checkout' : 'Classic');
+  const baselineLabel = values['baseline-label'] ||
+    (values['baseline-weights'] ? 'Learned incumbent' : values.baseline ? 'external checkout' : 'Classic');
   const report = { baseline: baselineLabel, pairs, seed, openingOffset, preset: values.preset, search, maxTurns, config,
     measurements, games, elapsedSeconds: (performance.now() - started) / 1000 };
   if (values.report) fs.writeFileSync(values.report, JSON.stringify(report, null, 2) + '\n');

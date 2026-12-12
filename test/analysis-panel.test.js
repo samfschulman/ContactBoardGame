@@ -420,7 +420,7 @@ test('a partial turn holds the displayed score and suggestion without restarting
   assert.deepEqual(worker.messages[1].state,Panel.snapshot(next));
 });
 
-test('a transposed suggested turn retains its value and supplies the verified reply at one less depth', async t => {
+test('a transposed suggested turn preserves its reply until fresh comparable analysis arrives', async t => {
   const f=fixture(t), start=Game.freshState(), end={t:'endTurn'};
   const move=Rules.actions(start).find(action=>action.t==='move');
   const rotate=Rules.actions(start).find(action=>action.t==='rotate');
@@ -439,7 +439,7 @@ test('a transposed suggested turn retains its value and supplies the verified re
   assert.equal(f.control('line').children[0].textContent.startsWith('White: '),true);
   await flush();
   assert.deepEqual(worker.messages[1].options.prior,{key:Rules.stateKey(next),score:-5,depth:3,pv:pv.slice(1)});
-  worker.reply('progress',{score:30,completedDepth:3,pv:pv.slice(1)});
+  worker.reply('progress',{score:30,completedDepth:2,pv:pv.slice(1)});
   assert.equal(f.control('score').textContent,'-0.5');
   worker.reply('result',{score:30,completedDepth:2,pv:pv.slice(1)});
   assert.equal(f.control('score').textContent,'-0.5');
@@ -451,7 +451,8 @@ test('a transposed suggested turn retains its value and supplies the verified re
   await flush();
   assert.deepEqual(worker.messages[2].options.prior,{key:Rules.stateKey(afterReply),score:-5,depth:2,pv:pv.slice(2)});
   worker.reply('progress',{score:12,completedDepth:3,pv:pv.slice(2)});
-  assert.equal(f.control('score').textContent,'-0.5');
+  assert.equal(f.control('score').textContent,'+1.2');
+  assert.equal(f.control('status').textContent,'3 turns searched · thinking…');
   worker.reply('result',{score:12,completedDepth:3,pv:pv.slice(2)});
   assert.equal(f.control('score').textContent,'+1.2');
   assert.equal(f.control('status').textContent,'3 turns searched');

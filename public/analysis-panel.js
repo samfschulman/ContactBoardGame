@@ -138,7 +138,6 @@
     }
     function display(update, complete) {
       if(!allowed||!enabled||!update||!Number.isFinite(update.score))return;
-      if(result?.inherited&&!complete&&!verifiedWin(update))return;
       if(hold){
         if(!pending||canUse(update,pending.update))pending={update,complete};
         else if(complete)pending.complete=true;

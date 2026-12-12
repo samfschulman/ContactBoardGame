@@ -237,6 +237,33 @@ test('completed fixed-depth analysis is deterministic and every PV action is leg
   assert.equal(first.selective,true);
 });
 
+test('the learned shortlist compares a second developing move with ending the turn', () => {
+  const state = position([
+    p(0, 'kicker', 2, 1), p(0, 'kicker', 2, 7), p(1, 'blocker', 12, 4),
+  ], [[6, 1], [6, 4], [6, 7]]);
+  const settings = {
+    timeMs: 5000, maxDepth: 1, rootWidth: 4, beamWidth: 4, policyLimit: 2, policyWeight: 1,
+    actionPolicy(_state, action) {
+      if (action.t === 'rotate') return 4;
+      if (action.t !== 'move') return -8;
+      if (action.id === 0) return action.r === 3 && action.c === 1 ? 8 : 6;
+      return action.r === 3 && action.c === 7 ? 0 : -7;
+    },
+  };
+  for (const secondMoveValue of [3, -3]) {
+    const result = S.analyze(state, {...settings, evaluator(board) {
+      const first = board.pieces[0].r === 3 && board.pieces[0].c === 1 ? 7 : 0;
+      const second = board.pieces[1].r === 3 && board.pieces[1].c === 7 ? secondMoveValue : 0;
+      return first + second;
+    }});
+    assert.equal(result.completedDepth, 1);
+    assert.equal(result.score, 7 + Math.max(secondMoveValue, 0));
+    const moved = result.bestTurn.filter(action => action.t === 'move').map(action => action.id);
+    assert.deepEqual(moved.sort(), secondMoveValue > 0 ? [0, 1] : [0]);
+    playLine(state, result.pv);
+  }
+});
+
 test('reply-balanced progress on the opening scores only turns with a full opponent reply',()=>{
   const state=G.freshState(), updates=[];
   const result=S.analyze(state,{timeMs:5000,maxDepth:4,balancedReplies:true},update=>updates.push(update));
