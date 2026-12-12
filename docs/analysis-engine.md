@@ -160,10 +160,10 @@ claims on empty objectives, and turns that combine the two. Separate budgets
 leave room for a capture and recapture after a claim. Exact objective threats
 give the defender a turn to respond. The static evaluation also gives partial
 credit for approaching an objective, measured using different pieces for
-different goals. Main-search candidates
-are beam-pruned, with priority given to distinct placements and safe defenses
-among generated turns. Large custom positions may complete less lookahead in the
-same thinking time.
+different goals. The main search keeps a shortlist of distinct placements and
+safe defenses. When a shortlisted turn leaves movement available, it also
+compares extensions by several pieces against ending the turn. Large custom
+positions may complete less lookahead in the same thinking time.
 
 ## Programmatic API
 

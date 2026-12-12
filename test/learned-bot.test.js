@@ -150,3 +150,37 @@ test('a spare opening move develops another piece on a turn with a capture', () 
   assert.ok(actions.some(action => action.t === 'attack' && action.r === 6 && action.c === 5));
   assert.equal(result.pv.reduce(playTurn, state).over, false);
 });
+
+test('a capture plan under objective pressure compares development by different pieces', () => {
+  const turns = [
+    'Le10', 'Le4 Kg4', 'Kg10 Sf11', 'Sh3 Kc4', 'Kc10 Sb11',
+    'Sb3 Kg6', 'Kc8 Kg8', 'Ki4 Sh5', 'Sb8 Ka10', 'Kc6 Sb5',
+    'Sb6 Sb6< Sxc6 Kb7', 'Sa7 Sa7> Sxb7 Kh7', 'Sa7 Sxb7 Le8',
+    'Kh8 Kh8< Kxg8', 'Sg9 Sxg8 Le7',
+  ];
+  let state = Board.preset('three-lancers');
+  function moveByNotation(board, moves) {
+    for (const move of moves.split(' ')) {
+      const action = Rules.actions(board).find(choice => Notation.formatAction(board, choice) === move);
+      assert.ok(action, 'Expected a legal action for ' + move);
+      board = Rules.applyAction(board, action);
+    }
+    return board;
+  }
+  for (const moves of turns) {
+    state = Rules.applyAction(moveByNotation(state, moves), {t: 'endTurn'});
+  }
+  const captured = moveByNotation(state, 'Sh8 Sh8< Sxg8');
+  assert.equal(state.turn, 1);
+  assert.equal(captured.budget.moves, 1);
+  const stop = Rules.applyAction(captured, {t: 'endTurn'});
+  const engine = Learned.create(model);
+  const result = engine.analyze(state, {timeMs: 12000, maxDepth: 3});
+  const replyToStop = engine.analyze(stop, {timeMs: 12000, maxDepth: 2});
+  assert.equal(result.completedDepth, 3);
+  assert.equal(replyToStop.completedDepth, 2);
+  assert.ok(result.score < replyToStop.score);
+  assert.equal(new Set(result.bestTurn.filter(action => action.t === 'move').map(action => action.id)).size, 2);
+  assert.ok(result.bestTurn.some(action => action.t === 'attack' && action.r === 5 && action.c === 6));
+  result.pv.reduce(playTurn, state);
+});

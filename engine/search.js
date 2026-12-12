@@ -197,44 +197,6 @@
       return remember(captureCache, key, turns, 4500);
     }
 
-    function captureExtensions(s, captures) {
-      const sign = signFor(s.turn);
-      const byScore = (a, b) => sign * (b.score - a.score) || b.preference - a.preference;
-      const preferenceFor = (position, action) => {
-        const prior = actionPolicy?.(position, action);
-        return Number.isFinite(prior) ? prior : 0;
-      };
-      const extensions = [];
-      for (const capture of captures) {
-        const position = capture.beforeEnd;
-        if (!position.budget.moves) continue;
-        const prefix = capture.actions.slice(0, -1);
-        let prefixPreference = 0;
-        if (actionPolicy) {
-          let partial = s;
-          for (const action of prefix) {
-            prefixPreference += preferenceFor(partial, action);
-            partial = R.applyAction(partial, action, GENERATED);
-          }
-        }
-        let moves = R.actions(position).filter(action => action.t === 'move')
-          .map(action => ({ action, prior: preferenceFor(position, action) }));
-        if (actionPolicy && moves.length > policyLimit) {
-          moves = moves.sort((a, b) => b.prior - a.prior).slice(0, policyLimit);
-        }
-        const continuations = moves.map(({ action, prior }) => {
-          check();
-          generated++;
-          const state = R.applyAction(position, action, GENERATED);
-          const board = boardOf(state);
-          return { state, board, actions: [...prefix, action], capture,
-            score: staticScore(state, true, board), preference: (prefixPreference + prior) / (prefix.length + 1) };
-        });
-        extensions.push(...continuations.sort(byScore).slice(0, 2));
-      }
-      return extensions.sort(byScore);
-    }
-
     function claimTurns(s, key, captures) {
       const cacheKey = key + ':' + Boolean(captures.length);
       if (claimCache.has(cacheKey)) return claimCache.get(cacheKey);
@@ -282,7 +244,8 @@
         if (prior && (prior.actions.length < length ||
           (prior.actions.length === length && prior.preference >= node.preference))) return prior;
         const state = R.applyAction(node.state, END_TURN, GENERATED);
-        const candidate = { state, board: node.board, key: turnKey(state, node.board), actions: [...node.actions, END_TURN],
+        const candidate = { state, beforeEnd: node.state, board: node.board,
+          key: turnKey(state, node.board), actions: [...node.actions, END_TURN],
           preference: node.preference,
           score: customEvaluator ? staticScore(state, true, node.board) : node.score };
         candidates.set(node.board, candidate);
@@ -395,8 +358,8 @@
       // A quiet step or rotation can enable a capture even when its prefix
       // scored too low to survive the action beam. Search one such complete
       // turn alongside the normal shortlist.
-      if (width > 1 && s.budget.attack) {
-        const captures = captureTurns(s, key);
+      const captures = width > 1 && s.budget.attack ? captureTurns(s, key) : [];
+      if (captures.length) {
         for (const capture of captures) {
           const candidate = candidates.get(capture.board) || capture;
           if (safe.includes(candidate)) break;
@@ -407,36 +370,56 @@
           break;
         }
 
-        // A capture can leave another piece free to move. Extend more than
-        // one capture route: facing affects the reply, and an extra move can
-        // prepare a recapture or develop a different part of the board.
-        const attackKey = action => action.id + ':' + action.r + ':' + action.c;
-        const fullCaptures = new Set();
-        for (const candidate of safe) {
-          const attack = candidate.actions.find(action => action.t === 'attack');
-          if (attack && candidate.actions.filter(action => action.t === 'move').length === s.budget.moves) {
-            fullCaptures.add(attackKey(attack));
-          }
-        }
-        const extendable = captures.filter(capture =>
-          !fullCaptures.has(attackKey(capture.actions.at(-2))));
-        const extended = new Set();
+      }
+      if (width > 1 && s.budget.moves) {
+        // Compare stopping with moving an ally from the same plan. When few
+        // legal defenses made the beam, use more of the freed shortlist slots.
+        const slotCount = Math.min(6, Math.max(2, width - safe.length));
+        const seenBoards = new Set();
+        const sources = [...safe, ...captures].filter(candidate => {
+          if (!candidate.beforeEnd.budget.moves ||
+            !candidate.actions.some(action => action.t === 'move' || action.t === 'attack') ||
+            seenBoards.has(candidate.board)) return false;
+          seenBoards.add(candidate.board);
+          return true;
+        }).slice(0, slotCount > 2 ? 1 : 2);
         const searched = new Set(safe.map(candidate => candidate.key));
-        for (const extension of captureExtensions(s, extendable)) {
-          if (extended.size >= 2) break;
-          if (extended.has(extension.capture)) continue;
-          check();
-          const candidate = finish(extension);
-          if (searched.has(candidate.key)) {
-            extended.add(extension.capture);
-            continue;
-          }
-          if (loses(candidate)) continue;
-          safe.push(candidate);
-          searched.add(candidate.key);
-          extended.add(extension.capture);
+        function distinctPieces(moves) {
+          const ids = new Set();
+          return moves.filter(move => {
+            if (ids.has(move.mover)) return false;
+            ids.add(move.mover);
+            return true;
+          });
         }
-        if (extended.size) safe.sort(byScore);
+        for (const source of sources) {
+          const prefix = source.actions.slice(0, -1);
+          const extensions = [];
+          for (const action of R.actions(source.beforeEnd)) {
+            if (action.t !== 'move') continue;
+            check();
+            generated++;
+            const position = R.applyAction(source.beforeEnd, action, GENERATED);
+            const board = boardOf(position);
+            const prior = actionPolicy?.(source.beforeEnd, action);
+            const preference = Number.isFinite(prior) ? prior : 0;
+            extensions.push({ state: position, board, mover: action.id, actions: [...prefix, action], preference,
+              score: staticScore(position, true, board) });
+          }
+          const positional = extensions.slice().sort((a, b) => sign * (b.score - a.score));
+          const learned = actionPolicy ? extensions.sort((a, b) => b.preference - a.preference) : [];
+          const orderedMoves = new Set([...positional.slice(0, 1), ...distinctPieces(learned).slice(0, 3),
+            ...learned.slice(0, 3), ...distinctPieces(positional), ...positional]);
+          let available = Math.ceil(slotCount / sources.length);
+          for (const extension of orderedMoves) {
+            const candidate = finish(extension);
+            if (searched.has(candidate.key) || loses(candidate)) continue;
+            safe.push(candidate);
+            searched.add(candidate.key);
+            if (--available === 0) break;
+          }
+        }
+        if (sources.length) safe.sort(byScore);
       }
       // An immediately losing turn cannot improve any safe line. Retain a
       // legal losing line when every generated option allows the reply.
