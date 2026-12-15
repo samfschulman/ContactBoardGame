@@ -16,7 +16,8 @@ class Room {
     this.chatHistory = [];     // last 50 messages, shared across new games
     this.drawOffer = null;     // { by: seatIndex, byName } while pending
     this.state = null;         // set by caller (game.freshState())
-    this.hist = [];
+    this.hist = [];            // current turn's undo snapshots and action notation
+    this.moveHistory = [];     // completed turns containing piece actions
     this.seats = [
       { userId: hostUserId, displayName: hostDisplayName, connected: false },
       { userId: null, displayName: null, connected: false },

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contact</title>
+<link rel="stylesheet" href="/analysis-panel.css">
 <style>
   *{box-sizing:border-box}
   body{font-family:system-ui,sans-serif;background:#222;color:#eee;margin:0;padding:12px;display:flex;flex-direction:column;align-items:center}
@@ -24,6 +25,10 @@
   #lobbyTopBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #lobbyTopBar .barFiller{flex:1}
   #lobby h2{font-size:16px;margin:12px 0 6px}
+  .lobbyActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .analysisBoardLink{display:inline-flex;align-items:center;justify-content:center;background:#546e7a;color:#fff;text-decoration:none;border-radius:6px;padding:6px 12px;font:inherit;font-size:14px}
+  .analysisBoardLink:hover{background:#607d8b}
+  .analysisBoardLink:focus-visible{outline:2px solid #90caf9;outline-offset:3px}
   #roomList{display:flex;flex-direction:column;gap:8px}
   .roomCard{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between}
   .roomCard .info{flex:1}
@@ -60,17 +65,18 @@
   .clockChip.low .clockTime{color:#e53935}
 
   /* ---- Game ---- */
-  #game{display:none;flex-direction:column;align-items:center;width:100%}
+  #game{display:none;flex-direction:column;align-items:center;width:100%;container-type:inline-size}
   #topBar{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;width:100%;max-width:1200px}
   #topBar .statusText{flex:1;text-align:center;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #topBar .barButtons{display:flex;gap:8px;flex-shrink:0}
-  #main{display:grid;grid-template-columns:168px max-content 280px;grid-template-rows:auto auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
-  #leftColumn{grid-column:1;grid-row:1/3}
+  #main{--left-rail:248px;--right-rail:280px;--analysis-width:0px;--file-gutter-height:22px;--cell-size:min(56px,calc((100cqw - var(--left-rail) - var(--right-rail) - 82px - var(--analysis-width))/9));display:grid;grid-template-columns:var(--left-rail) max-content var(--right-rail);grid-template-rows:calc(13 * var(--cell-size) + 32px + var(--file-gutter-height)) auto;column-gap:18px;justify-content:center;align-items:start;margin-top:4px}
+  #main:has(#analysisBar:not([hidden])){--analysis-width:36px}
+  #leftColumn{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:12px;min-width:0}
   #boardArea{grid-column:2;grid-row:1}
   #controlsArea{grid-column:2;grid-row:2}
-  #rightPanel{grid-column:3;grid-row:1;align-self:stretch}
+  #rightPanel{grid-column:3;grid-row:1;align-self:stretch;display:flex;flex-direction:column;gap:16px;min-width:0;margin-bottom:var(--file-gutter-height);contain:size}
 
-  #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px;width:168px}
+  #leftPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:14px}
   #roomLabel{font-size:12px;color:#aaa;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #roomLabel b{color:#eee}
   #turnChip{font-weight:600;padding:8px 10px;border-radius:6px;margin-bottom:14px;text-align:center;font-size:13px}
@@ -82,8 +88,9 @@
   .dotOnline.on{background:#43a047}.dotOnline.off{background:#e53935}
   #spectatorSection{margin-top:10px;padding-top:8px;padding-bottom:8px;border-top:1px solid #3a3a3a;border-bottom:1px solid #3a3a3a;margin-bottom:10px}
   #spectatorHeader{margin-bottom:4px}
-  #panelActions{display:flex;flex-direction:column;gap:8px}
-  #panelActions button{width:100%}
+  #spectatorList{max-height:84px;overflow-y:auto}
+  #panelActions{display:flex;gap:8px}
+  #panelActions button{flex:1}
   .brow{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .brow:last-child{margin-bottom:0}
   .blab{font-size:13px;color:#ccc}
@@ -96,13 +103,14 @@
   .dot.gray.off{background:#404040}
 
   /* ---- Board coordinate gutters (rank left, file bottom) ---- */
-  #boardFrame{display:grid;grid-template-columns:22px auto;grid-template-rows:auto 22px;width:max-content}
-  #rankGutter{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:2px;padding:4px 6px 4px 0}
-  #fileGutter{grid-column:2;grid-row:2;display:flex;gap:2px;padding:6px 4px 0 4px}
+  #boardFrame{display:grid;grid-template-columns:var(--analysis-width) 22px auto;grid-template-rows:auto var(--file-gutter-height);width:max-content}
+  #analysisBar{grid-column:1;grid-row:1}
+  #rankGutter{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:2px;padding:4px 6px 4px 0}
+  #fileGutter{grid-column:3;grid-row:2;display:flex;gap:2px;padding:6px 4px 0 4px}
   .coordLabel{color:#888;font-size:11px;display:flex;align-items:center;justify-content:center;user-select:none;font-variant-numeric:tabular-nums}
-  .rankLabel{width:16px;height:56px}
-  .fileLabel{width:56px;height:16px}
-  #board{position:relative;display:grid;grid-template-columns:repeat(9,56px);grid-template-rows:repeat(13,56px);gap:2px;background:#000;padding:4px;border-radius:6px}
+  .rankLabel{width:16px;height:var(--cell-size)}
+  .fileLabel{width:var(--cell-size);height:16px}
+  #board{grid-column:3;grid-row:1;position:relative;display:grid;grid-template-columns:repeat(9,var(--cell-size));grid-template-rows:repeat(13,var(--cell-size));gap:2px;background:#000;padding:4px;border-radius:6px}
   #board.board-locked{pointer-events:none}
   #board.board-locked::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.45);border-radius:6px;z-index:10;pointer-events:none}
   .cell{position:relative;background:#bbb;cursor:pointer}
@@ -116,9 +124,21 @@
   .piece.sel{outline:4px solid #1e88e5;outline-offset:-2px}
   .piece img{width:100%;height:100%;display:block}
 
-  #rightPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;width:280px;display:flex;flex-direction:column;overflow:hidden;contain:size}
-  #chatHeader{padding:8px 12px;font-weight:600;font-size:13px;border-bottom:1px solid #3a3a3a;color:#aaa}
-  #chatMessages{flex:1;overflow-y:auto;min-height:0;padding:8px}
+  #roomHistoryPanel,#chatPanel{background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;min-width:0}
+  #roomHistoryPanel{padding:12px 14px}
+  #roomMoveHistoryTitle,#chatHeader{margin:0;font-weight:600;font-size:13px;color:#ddd}
+  #roomMoveHistoryTitle{margin-bottom:8px}
+  #roomMoveHistory{max-height:168px;overflow-y:auto;list-style:none;margin:0;padding:0 6px 0 0;scrollbar-gutter:stable}
+  .room-history-turn{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:baseline;min-height:28px;padding:6px 0;font:12px/16px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+  .room-history-turn+.room-history-turn{border-top:1px solid #3a3a3a;padding-top:5px}
+  .room-history-player,.room-history-empty{color:#aaa;font-family:system-ui,sans-serif}
+  .room-history-empty{padding:7px 0;font-size:12px}
+  #roomEvaluation{display:flex;flex-direction:column;gap:8px;min-width:0}
+  #roomEvaluation:not(:has(> :not([hidden]))){display:none}
+  #roomEvaluation .contact-analysis,#roomEvaluation .analysis-permission-note{margin:0}
+  #chatPanel{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+  #chatHeader{padding:10px 12px;border-bottom:1px solid #3a3a3a}
+  #chatMessages{flex:1;overflow-y:auto;min-height:0;padding:10px 12px}
   .chatMsg{margin-bottom:6px;font-size:13px;line-height:1.4;word-wrap:break-word}
   .chatMsg .chatAuthor{font-weight:600;color:#ffb74d}
   /* Seat identity badges — same palette as the turn chip and piece tiles */
@@ -127,15 +147,14 @@
   .seatTag.seatWhite{background:#fff;color:#111}
   .chatMsg .chatTime{color:#666;font-size:11px;margin-left:4px}
   .chatMsg .chatText{color:#ddd}
-  #chatInputWrap{display:flex;gap:6px;padding:8px;border-top:1px solid #3a3a3a}
-  #chatInput{flex:1;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:13px}
+  #chatInputWrap{display:flex;gap:6px;padding:10px;border-top:1px solid #3a3a3a}
+  #chatInput{flex:1;min-width:0;padding:6px 10px;border-radius:6px;border:1px solid #555;background:#333;color:#eee;font-size:13px}
   #chatInput:focus{outline:none;border-color:#1e88e5}
   #chatSend{padding:6px 12px;font-size:13px}
 
-  #leftColumn{display:flex;flex-direction:column;gap:12px;width:168px}
   #boardArea{display:flex;flex-direction:column}
-  #controlsArea{display:flex;flex-direction:column}
-  #controls{display:flex;justify-content:space-between;margin:12px 0 0 22px}
+  #controlsArea{display:flex;flex-direction:column;margin-left:calc(var(--analysis-width) + 22px)}
+  #controls{display:flex;justify-content:space-between;margin-top:12px}
   #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:200;pointer-events:none}
   #overlayBox{background:#222;padding:24px 32px;border-radius:10px;text-align:center;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)}
   #overlayWait{color:#9e9e9e;font-size:14px;margin-top:10px}
@@ -144,6 +163,18 @@
   #turnBanner.flash{animation:turnflash 1.8s ease forwards}
   @keyframes turnflash{0%{opacity:0;transform:translate(-50%,-12px)}12%{opacity:1;transform:translate(-50%,0)}75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-12px)}}
   .hidden{display:none!important}
+  @media(max-width:940px){
+    #main{--cell-size:min(56px,calc((100cqw - 46px - var(--analysis-width))/9));width:min(100%,586px);grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(6,auto);row-gap:12px}
+    #leftColumn{display:contents}
+    #leftPanel,#boardArea,#controlsArea,#panelActions,#roomEvaluation,#rightPanel{grid-column:1;min-width:0}
+    #leftPanel{grid-row:1}
+    #boardArea{grid-row:2;align-items:center}
+    #controlsArea{grid-row:3;margin-left:0}
+    #panelActions{grid-row:4}
+    #roomEvaluation{grid-row:5}
+    #rightPanel{grid-row:6;margin-bottom:0;contain:none}
+    #chatPanel{flex:none;height:340px}
+  }
 </style>
 </head>
 <body>
@@ -157,7 +188,7 @@
 
 <!-- LOBBY VIEW -->
 <div id="lobby" style="display:none">
-  <button id="createBtn">Create Room</button>
+  <div class="lobbyActions"><button id="createBtn">Create Room</button><a id="analysisBoardBtn" class="analysisBoardLink" href="/analysis-board.html">Start Analysis Board</a></div>
   <h2>Open Rooms</h2>
   <div id="roomList"></div>
 </div>
@@ -190,6 +221,11 @@
         <div class="brow"><span class="blab">Rotate</span><span class="dots" id="dot-rotate"></span></div>
         <div class="brow"><span class="blab">Attack</span><span class="dots" id="dot-attack"></span></div>
       </div>
+      <div id="roomEvaluation">
+        <section id="analysisPanel" aria-label="Position analysis" hidden></section>
+        <p id="analysisNotice" class="analysis-permission-note" hidden></p>
+        <p id="analysisTimingNote" class="analysis-permission-note" hidden>Evaluation uses the last completed turn and updates after End Turn.</p>
+      </div>
       <div id="panelActions">
         <button id="concede" disabled style="background:#e53935">Concede</button>
         <button id="offerDraw" disabled>Offer Draw</button>
@@ -197,6 +233,7 @@
     </div>
     <div id="boardArea">
       <div id="boardFrame">
+        <div id="analysisBar" hidden></div>
         <div id="rankGutter"></div>
         <div id="board"></div>
         <div id="fileGutter"></div>
@@ -208,14 +245,20 @@
         <button id="endTurn" disabled>End Turn</button>
       </div>
     </div>
-    <div id="rightPanel">
-      <div id="chatHeader">Chat</div>
-      <div id="chatMessages"></div>
-      <div id="chatInputWrap">
-        <input id="chatInput" type="text" placeholder="Type a message…" maxlength="500">
-        <button id="chatSend">Send</button>
-      </div>
-    </div>
+    <aside id="rightPanel" aria-label="Move history and chat">
+      <section id="roomHistoryPanel" aria-labelledby="roomMoveHistoryTitle">
+        <h2 id="roomMoveHistoryTitle">Move history</h2>
+        <ol id="roomMoveHistory" aria-labelledby="roomMoveHistoryTitle" tabindex="0"></ol>
+      </section>
+      <section id="chatPanel" aria-labelledby="chatHeader">
+        <h2 id="chatHeader">Chat</h2>
+        <div id="chatMessages" tabindex="0"></div>
+        <div id="chatInputWrap">
+          <input id="chatInput" type="text" placeholder="Type a message…" maxlength="500">
+          <button id="chatSend">Send</button>
+        </div>
+      </section>
+    </aside>
   </div>
 </div><!-- /game -->
 
@@ -232,6 +275,8 @@
   <div class="modalTitle">Create Room</div>
   <label>Room name</label>
   <input id="roomNameInput" type="text" maxlength="40" placeholder="Room name…">
+  <label class="checkRow"><input id="playerEvaluationEnabled" type="checkbox"> Allow evaluation for both players</label>
+  <div style="font-size:12px;color:#aaa">Spectators can show or hide evaluation independently. Analysis uses completed turns.</div>
   <label class="checkRow"><input id="clockEnabled" type="checkbox"> Chess clock</label>
   <div id="clockOptions" style="display:none">
     <label>Minutes per side<input id="clockMinutes" type="number" min="1" max="180" value="10"></label>
@@ -252,6 +297,11 @@
   </div>
 </div></div>
 
+<script src="/analysis/game.js"></script>
+<script src="/analysis/rules.js"></script>
+<script src="/notation.js"></script>
+<script src="/analysis-panel.js"></script>
+<script src="/room-analysis.js"></script>
 <script>
 // ---------- Constants ----------
 const PIECE_IMG = {
@@ -275,6 +325,9 @@ let playerMeta = [{displayName:null,connected:false},{displayName:null,connected
 let spectatorList = [];
 let clocks = null, clockRecvPerf = 0, timeControl = null, resultInfo = null;
 let loggedIn = false, myDisplayName = null, myUserId = null;
+const analysisPanel = window.ContactAnalysisPanel ? ContactAnalysisPanel.create({root:document.getElementById('analysisPanel'),bar:document.getElementById('analysisBar'),allowed:false}) : {setPosition(){},setAccess(){}};
+const roomAnalysis = window.ContactRoomAnalysis ? ContactRoomAnalysis.create({panel:analysisPanel,notice:document.getElementById('analysisNotice'),timingNote:document.getElementById('analysisTimingNote')}) : {update(){},clear(){}};
+function updateRoomAnalysis(){roomAnalysis.update(inRoom&&state&&state.roomCode===myRoomCode?state:null,{flipped:FLIP()});}
 
 // ---------- Auth check ----------
 async function checkAuth() {
@@ -321,6 +374,7 @@ function connect(){
     const m = JSON.parse(e.data);
     switch(m.t){
       case 'authRequired':
+        roomAnalysis.clear();
         location.replace('/');
         break;
       case 'state':
@@ -337,10 +391,13 @@ function connect(){
           chatLoaded = true;
         }
         if(m.state.roomCode && !inRoom) enterGameView();
+        renderMoveHistory(m.state.moveHistory, m.state.roomCode);
         if(inRoom) render();
+        updateRoomAnalysis();
         maybeTurnFlash();
         break;
       case 'you':
+        roomAnalysis.clear();
         you = m.player;
         myRoomCode = m.roomCode || null;
         myRoomName = m.roomName || null;
@@ -389,6 +446,8 @@ function flash(t){
 
 // ---------- View switching ----------
 function enterLobbyView(){
+  roomAnalysis.clear();
+  renderMoveHistory();
   document.getElementById('lobby').style.display='block';
   document.getElementById('lobbyTopBar').style.display='flex';
   document.getElementById('game').style.display='none';
@@ -402,6 +461,38 @@ function enterGameView(){
   document.getElementById('lobbyTopBar').style.display='none';
   document.getElementById('game').style.display='flex';
   document.getElementById('headerRoomName').textContent = myRoomName || myRoomCode || '';
+}
+
+let historyRoomCode = null, renderedMoveHistory = null;
+function renderMoveHistory(rows = [], roomCode = null) {
+  const key = JSON.stringify(rows);
+  const changedRoom = historyRoomCode !== roomCode;
+  if (!changedRoom && key === renderedMoveHistory) return;
+  const list = document.getElementById('roomMoveHistory');
+  const scrollTop = list.scrollTop;
+  const followLatest = changedRoom || list.scrollHeight - scrollTop - list.clientHeight < 16;
+  const content = document.createDocumentFragment();
+  for (const turn of rows) {
+    const row = document.createElement('li');
+    const player = document.createElement('span');
+    const actions = document.createElement('span');
+    row.className = 'room-history-turn';
+    player.className = 'room-history-player';
+    player.textContent = turn.player === 0 ? 'Black' : 'White';
+    actions.textContent = turn.actions.join(' · ');
+    row.append(player, actions);
+    content.appendChild(row);
+  }
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.className = 'room-history-empty';
+    empty.textContent = 'No moves yet.';
+    content.appendChild(empty);
+  }
+  list.replaceChildren(content);
+  list.scrollTop = followLatest ? list.scrollHeight : scrollTop;
+  historyRoomCode = roomCode;
+  renderedMoveHistory = key;
 }
 
 // ---------- Chat ----------
@@ -482,7 +573,8 @@ function renderLobby(rooms){
     const statusText = room.over ? 'Game over' : (room.players.filter(p=>p.displayName).length < 2 ? 'Waiting for player' : 'In progress');
     const tc = room.settings && room.settings.timeControl && room.settings.timeControl.enabled;
     const tcText = tc ? room.settings.timeControl.minutes + '+' + room.settings.timeControl.increment : 'no clock';
-    metaEl.textContent = room.code + ' · ' + playerNames + ' · ' + statusText + ' · ' + tcText + (room.spectatorCount ? ' · ' + room.spectatorCount + ' spectating' : '');
+    const evalText = room.settings && room.settings.evaluation && room.settings.evaluation.playersEnabled ? 'player eval on' : 'player eval off';
+    metaEl.textContent = room.code + ' · ' + playerNames + ' · ' + statusText + ' · ' + tcText + ' · ' + evalText + (room.spectatorCount ? ' · ' + room.spectatorCount + ' spectating' : '');
     info.appendChild(nameEl);
     info.appendChild(metaEl);
     const actions = document.createElement('div');
@@ -521,7 +613,8 @@ function confirmCreate() {
   const enabled = document.getElementById('clockEnabled').checked;
   const minutes = parseInt(document.getElementById('clockMinutes').value, 10) || 10;
   const increment = parseInt(document.getElementById('clockIncrement').value, 10) || 0;
-  send({ t: 'createRoom', name, settings: { timeControl: { enabled, minutes, increment } } });
+  const playersEnabled = document.getElementById('playerEvaluationEnabled').checked;
+  send({ t: 'createRoom', name, settings: { timeControl: { enabled, minutes, increment }, evaluation: { playersEnabled } } });
   document.getElementById('createModal').classList.add('hidden');
   document.getElementById('roomNameInput').value = '';
 }
@@ -646,7 +739,8 @@ function render(){
       if(options.moves.some(([a,b2])=>a===r&&b2===c)) cell.classList.add('hint-move');
       if(options.attacks.some(([a,b2])=>a===r&&b2===c)) cell.classList.add('hint-attack');
     }
-    if(rotateMode && ad!==null) cell.classList.add('rot-target');
+    const rotationTarget=rotateMode && ad!==null && ContactGame.rotationChangesShields(sel,ad);
+    if(rotationTarget) cell.classList.add('rot-target');
     const p=pieceAt(r,c);
     if(p){
       const el=document.createElement('div');
@@ -661,14 +755,13 @@ function render(){
     }
     cell.addEventListener('click', ()=>onCell(r,c));
     cell.addEventListener('mouseenter', ()=>{
-      if(!rotateMode || !sel) return;
-      const d=adjDir(sel.r,sel.c,r,c); if(d===null) return;
+      if(!rotationTarget) return;
       const img=document.querySelector('.piece.sel img');
-      if(img) img.style.transform='rotate('+(toDisplayFacing(d)*90)+'deg)';
+      if(img) img.style.transform='rotate('+(toDisplayFacing(ad)*90)+'deg)';
       cell.classList.add('rot-target-hover');
     });
     cell.addEventListener('mouseleave', ()=>{
-      if(!rotateMode || !sel) return;
+      if(!rotationTarget) return;
       const img=document.querySelector('.piece.sel img');
       if(img) img.style.transform='rotate('+(toDisplayFacing(sel.facing)*90)+'deg)';
       cell.classList.remove('rot-target-hover');
@@ -788,7 +881,7 @@ function onCell(r,c){
   const sel = options ? state.pieces.find(x=>x.id===options.id) : null;
   const ad = sel ? adjDir(sel.r,sel.c,r,c) : null;
   if(rotateMode){
-    if(ad!==null){ send({t:'rotate', id:options.id, dir:ad}); return; }
+    if(ad!==null && ContactGame.rotationChangesShields(sel,ad)){ send({t:'rotate', id:options.id, dir:ad}); return; }
     rotateMode=false; render(); return;
   }
   if(options){

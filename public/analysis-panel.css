@@ -1,0 +1,28 @@
+.analysis-board-row{display:flex;align-items:stretch;gap:8px}
+.contact-analysis[hidden],.contact-analysis [hidden],.contact-eval-bar[hidden]{display:none!important}
+.contact-eval-bar{width:28px;min-width:28px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #777;border-radius:4px;position:relative;background:#777;align-self:stretch}
+.contact-eval-bar .eval-segment{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;transition:flex-grow .2s ease}
+.contact-eval-bar .eval-black{background:#171717;color:#fff;flex-grow:1;order:0}
+.contact-eval-bar .eval-white{background:#f5f5f5;color:#111;flex-grow:1;order:1}
+.contact-eval-bar[data-flipped="true"] .eval-black{order:1}
+.contact-eval-bar[data-flipped="true"] .eval-white{order:0}
+.contact-eval-bar .eval-marker{position:absolute;top:50%;left:0;right:0;height:1px;background:#888;pointer-events:none}
+.contact-eval-bar[data-disabled="true"]{opacity:.45}
+.contact-analysis{margin-top:12px;padding:12px;background:#2b2b2b;border:1px solid #414141;border-radius:8px;max-width:100%;color:#eee;font:13px system-ui,sans-serif}
+.contact-analysis .analysis-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.contact-analysis .analysis-toggle{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.contact-analysis .analysis-time{display:inline-flex;align-items:center;gap:6px;color:#ccc}
+.contact-analysis select{background:#333;color:#eee;border:1px solid #666;border-radius:4px;padding:3px 5px;font:inherit}
+.contact-analysis .analysis-score-row{display:flex;justify-content:space-between;gap:12px;margin-top:10px;align-items:baseline}
+.contact-analysis .analysis-score{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.contact-analysis .analysis-status{color:#b8b8b8;text-align:right;font-variant-numeric:tabular-nums}
+.contact-analysis .analysis-suggestion{margin-top:8px;line-height:1.5;overflow-wrap:anywhere;min-height:20px}
+.contact-analysis .analysis-note{margin-top:7px;color:#aaa;font-size:12px}
+.contact-analysis details{margin-top:8px;color:#ccc}
+.contact-analysis summary{cursor:pointer}
+.contact-analysis ol{padding-left:20px;margin:7px 0 0}
+.contact-analysis li{margin:5px 0;line-height:1.5}
+.analysis-permission-note{font:12px system-ui,sans-serif;color:#b8b8b8;margin:8px 0 0;max-width:540px}
+.analysis-permission-note[hidden]{display:none!important}
+.contact-analysis .analysis-error{color:#ffb4ab}
+@media(prefers-reduced-motion:reduce){.contact-eval-bar .eval-segment{transition:none}}
